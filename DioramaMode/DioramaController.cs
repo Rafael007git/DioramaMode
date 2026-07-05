@@ -120,5 +120,12 @@ namespace DioramaMode
             circleRenderer.positionCount = 0;
             Plugin.Log.LogInfo("[Diorama] Выбор области отменен игроком.");
         }
+
+        private void OnDisable()
+        {
+            isPlacementMode = false;
+            if (circleRenderer != null) circleRenderer.positionCount = 0;
+        }
+
     }
 }

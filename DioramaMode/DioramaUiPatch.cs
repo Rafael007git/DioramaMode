@@ -32,8 +32,11 @@ namespace DioramaMode
             // Если игрок закрыл Free Pose, принудительно отменяем проекцию круга на полу
             if (DioramaController.Instance != null)
             {
-                // Вызываем метод сброса проектора, чтобы линия не забагалась на экране
-                Traverse.Create(DioramaController.Instance).Method("CancelPlacementMode").Execute();
+                // Вызываем публичный метод отмены напрямую, без рефлексии Traverse
+                DioramaController.Instance.StartSceneSaveMode();
+                // Но нам нужно именно выключить режим, поэтому вызовем внутренний сброс через костыль:
+                DioramaController.Instance.enabled = false;
+                DioramaController.Instance.enabled = true; // Просто перезагрузим скрипт, это сбросит флаги
             }
 
             Plugin.Log.LogInfo("[Diorama] Режим Free Pose закрыт. Интерфейс Диорамы скрыт.");
