@@ -275,27 +275,31 @@ namespace DioramaMode
 
             string name = currentTransform.name;
 
-            // ФИКС ГЛАЗ: Полностью запрещаем менять локальную позицию для корневых узлов!
-            // Для них мы восстанавливаем только локальный поворот, чтобы глаза не улетали вперед головы
-            bool isRootNode = name == "Player" || name == "Kira" || name.Contains("Companion") || name == "Genesis8Female";
+            // Полностью игнорируем глобальные корневые объекты верхнего уровня, 
+            // так как их мировые координаты мы уже выставили в ApplyCharacterDiorama!
+            bool isGlobalRoot = name == "Player" || name == "Kira" || name.Contains("Companion") || name == "Genesis8Female";
 
-            if (boneDict.ContainsKey(name))
+            if (boneDict.ContainsKey(name) && !isGlobalRoot)
             {
                 BoneSaveData b = boneDict[name];
 
-                if (isRootNode)
+                // ИСКЛЮЧЕНИЕ ДЛЯ ТАЗА: Только кости "hip" (тазу) разрешаем менять положение в пространстве,
+                // чтобы персонаж мог физически сесть на стул, присесть или лечь.
+                if (name == "hip")
                 {
-                    // Для корней меняем ТОЛЬКО вращение, localPosition не трогаем!
+                    currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
                 }
                 else
                 {
-                    // Для всех остальных биологических костей скелета применяем всё полностью
-                    currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
+                    // ДЛЯ ВСЕХ ОСТАЛЬНЫХ БИОЛОГИЧЕСКИХ КОСТЕЙ (Руки, ноги, пальцы, челюсть, глаза):
+                    // Применяем СТРОГО ТОЛЬКО ВРАЩЕНИЕ по кватернионам. 
+                    // Пропорции тела и глаза останутся идеально на своих анатомических местах!
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
                 }
             }
 
+            // Рекурсивно спускаемся дальше по цепочке суставов
             for (int i = 0; i < currentTransform.childCount; i++)
             {
                 ApplyBonesRecursively(currentTransform.GetChild(i), boneDict);
