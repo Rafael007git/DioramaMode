@@ -250,7 +250,7 @@ namespace DioramaMode
                 Plugin.Log.LogWarning($"[Diorama] Восстановление позы для: {targetChar.name} (Костей в буфере: {boneDict.Count})");
 
                 // Синхронизируем камеру игры, чтобы она не улетала при закрытии Free Pose
-                UIFreePose freePoseUI = UnityEngine.Object.FindOfType<UIFreePose>();
+                UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
                 if (freePoseUI != null)
                 {
                     Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
