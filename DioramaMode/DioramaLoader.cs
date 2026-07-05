@@ -232,70 +232,55 @@ namespace DioramaMode
 
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
-            GameObject[] allObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
-            GameObject targetChar = null;
+            Plugin.Log.LogWarning($"[Diorama] Загрузка позы для {charName} в буфер LateUpdate... (Костей: {boneDict.Count})");
 
-            foreach (GameObject obj in allObjects)
+            // Находим интерфейс, чтобы мягко обновить originalPos камеры
+            UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+            if (freePoseUI != null)
             {
-                if (obj != null && obj.name == charName && obj.GetComponent<CharacterCustomization>() != null)
-                {
-                    targetChar = obj;
-                    break;
-                }
+                Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
+                freePoseUI.LetRuntimeTransformSleep(); // Усыпляем стрелочки гизмо
             }
 
-            if (targetChar != null)
+            // Записываем мировые координаты тела в буфер
+            DioramaState.CharacterTargetPositions[charName] = pos;
+            DioramaState.CharacterTargetRotations[charName] = rot;
+
+            // Копируем все кости суккуба в глобальное LateUpdate хранилище
+            DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
+
+            Plugin.Log.LogInfo($"[Diorama] Буфер LateUpdate для {charName} успешно сформирован!");
+        }
+
+        // Бронебойные Regex экстракторы для чтения костей с пробелами и цифрами (Labia 4, BigToe_2)
+        private static string ExtractString(string line)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(line, @":\s*""([^""]+)""");
+            if (match.Success)
             {
-                Plugin.Log.LogWarning($"[Diorama] Восстановление позы для: {targetChar.name} (Костей в буфере: {boneDict.Count})");
-
-                UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
-                if (freePoseUI != null)
+                string val = match.Value;
+                int firstQuote = val.IndexOf('"');
+                int lastQuote = val.LastIndexOf('"');
+                if (firstQuote != -1 && lastQuote > firstQuote)
                 {
-                    Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
-
-                    // Усыпляем внешние гизмо-контроллеры мода поз
-                    freePoseUI.LetRuntimeTransformSleep();
+                    return val.Substring(firstQuote + 1, lastQuote - firstQuote - 1).Trim();
                 }
-
-                // Перемещаем корневой объект персонажа строго в мировые координаты диорамы
-                targetChar.transform.position = pos;
-                targetChar.transform.rotation = rot;
-
-                CharacterCustomization component = targetChar.GetComponent<CharacterCustomization>();
-                if (component != null && component.anim != null && RM.code != null)
-                {
-                    // 1. Включаем скорость Аниматора на максимум, чтобы он согласился принять команду обновления
-                    component.anim.enabled = true;
-                    component.anim.speed = 1f;
-
-                    // Переключаем аватар на дефолтный статичный, как в PoseButtonClicked
-                    component.anim.avatar = RM.code.genericAvatar;
-
-                    // 2. Применяем наши 186 чистых анатомических костей (вращения суставов)
-                    ApplyBonesRecursively(targetChar.transform, boneDict);
-
-                    // 3. БРОНЕБОЙНЫЙ ПИНОК: Насильно заставляем Unity пересчитать и зафиксировать позу костей прямо сейчас!
-                    component.anim.Update(0f);
-
-                    // 4. Замораживаем скорость аниматора обратно в 0, чтобы поза не сбрасывалась игрой
-                    component.anim.speed = 0f;
-                }
-
-                // Очищаем стандартную группу выделения гизмо, чтобы убрать возможные лаги выделения костей
-                try
-                {
-                    var gizmoManagerType = HarmonyLib.AccessTools.TypeByName("TransformGizmo");
-                    var gizmoInstanceField = HarmonyLib.AccessTools.Field(gizmoManagerType, "transformGizmo_");
-                    var gizmoInstance = gizmoInstanceField?.GetValue(null);
-                    if (gizmoInstance != null)
-                    {
-                        HarmonyLib.AccessTools.Method(gizmoManagerType, "ClearGroup")?.Invoke(gizmoInstance, null);
-                    }
-                }
-                catch { }
-
-                Plugin.Log.LogInfo($"[Diorama] Скелет персонажа {targetChar.name} успешно зафиксирован в рантайме!");
             }
+            int colon = line.IndexOf(':');
+            if (colon != -1) return line.Substring(colon + 1).Replace("\"", "").Replace(",", "").Trim();
+            return "";
+        }
+
+        private static float ExtractFloat(string line)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(line, @"[-+]?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?");
+            if (match.Success)
+            {
+                float result;
+                if (float.TryParse(match.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out result))
+                    return result;
+            }
+            return 0f;
         }
 
         private static void ApplyBonesRecursively(Transform currentTransform, Dictionary<string, BoneSaveData> boneDict)
@@ -343,25 +328,5 @@ namespace DioramaMode
             }
         }
 
-        private static string ExtractString(string line)
-        {
-            int firstQuote = line.IndexOf(':', line.IndexOf('"') + 1) + 1;
-            int start = line.IndexOf('"', firstQuote);
-            int end = line.LastIndexOf('"');
-            if (start != -1 && end != -1 && end > start) return line.Substring(start + 1, end - start - 1);
-            return "";
-        }
-
-        private static float ExtractFloat(string line)
-        {
-            int colon = line.IndexOf(':');
-            if (colon == -1) return 0f;
-            string valStr = line.Substring(colon + 1).Replace(",", "").Replace("\"", "").Trim();
-            if (valStr.EndsWith(",")) valStr = valStr.Substring(0, valStr.Length - 1);
-
-            float result;
-            if (float.TryParse(valStr, NumberStyles.Float, CultureInfo.InvariantCulture, out result)) return result;
-            return 0f;
-        }
     }
 }

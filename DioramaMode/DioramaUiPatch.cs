@@ -1,6 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using HarmonyLib;
+using RuntimeGizmos;
+using System.Collections.Generic;
 using System.IO;
-using HarmonyLib;
 using UnityEngine;
 
 namespace DioramaMode
@@ -14,6 +15,13 @@ namespace DioramaMode
         public static List<string> AvailableFiles = new List<string>();
         public static Vector2 ScrollPosition = Vector2.zero;
         public static Dictionary<string, Texture2D> LoadedPreviews = new Dictionary<string, Texture2D>();
+
+        // Хранилище активной позы: ИмяПерсонажа -> (ИмяКости -> ДанныеКости)
+        public static Dictionary<string, Dictionary<string, BoneSaveData>> ActiveDioramaPoses = new Dictionary<string, Dictionary<string, BoneSaveData>>();
+
+        // Мировые координаты тел из диорамы: ИмяПерсонажа -> Позиция/Ротация
+        public static Dictionary<string, Vector3> CharacterTargetPositions = new Dictionary<string, Vector3>();
+        public static Dictionary<string, Quaternion> CharacterTargetRotations = new Dictionary<string, Quaternion>();
     }
 
     [HarmonyPatch(typeof(UIFreePose), "Open")]
@@ -33,6 +41,13 @@ namespace DioramaMode
         [HarmonyPrefix]
         public static void Prefix()
         {
+            // === КРИТИЧЕСКИЙ ФИКС: Очищаем буферы Диорамы при выходе из Free Pose ===
+            // Это выгрузит позу из LateUpdate памяти и вернет управление ванильной игре!
+            DioramaState.ActiveDioramaPoses.Clear();
+            DioramaState.CharacterTargetPositions.Clear();
+            DioramaState.CharacterTargetRotations.Clear();
+            Plugin.Log.LogInfo("[Diorama] Оперативная память LateUpdate-буферов успешно очищена.");
+
             DioramaState.IsFreePoseWindowOpen = false;
             DioramaState.IsSelectFileWindowOpen = false;
 
@@ -44,4 +59,70 @@ namespace DioramaMode
             Plugin.Log.LogInfo("[Diorama] Режим Free Pose закрыт. Интерфейс Диорамы скрыт.");
         }
     }
+
+
+    [HarmonyPatch(typeof(TransformGizmo), "LateUpdate")]
+    public class DioramaGizmoLateUpdatePatch
+    {
+        [HarmonyPostfix] // Выполняется в самом конце кадра, ПОСЛЕ Аниматора игры!
+        public static void Postfix()
+        {
+            // Работаем только если открыто окно свободной позы и у нас есть загруженные данные
+            if (!DioramaState.IsFreePoseWindowOpen || DioramaState.ActiveDioramaPoses.Count == 0) return;
+
+            GameObject[] allObjects = Object.FindObjectsOfType<GameObject>();
+
+            foreach (GameObject obj in allObjects)
+            {
+                if (obj == null || obj.GetComponent<CharacterCustomization>() == null) continue;
+
+                string charName = obj.name;
+
+                // 1. Удерживаем глобальное положение тела в пространстве комнаты
+                if (DioramaState.CharacterTargetPositions.TryGetValue(charName, out Vector3 targetPos))
+                {
+                    obj.transform.position = targetPos;
+                }
+                if (DioramaState.CharacterTargetRotations.TryGetValue(charName, out Quaternion targetRot))
+                {
+                    obj.transform.rotation = targetRot;
+                }
+
+                // 2. Удерживаем все 906 костей скелета по нашему словарю
+                if (DioramaState.ActiveDioramaPoses.TryGetValue(charName, out Dictionary<string, BoneSaveData> boneDict))
+                {
+                    ApplyBonesRecursivelyLate(obj.transform, boneDict);
+                }
+            }
+        }
+
+        private static void ApplyBonesRecursivelyLate(Transform currentTransform, Dictionary<string, BoneSaveData> boneDict)
+        {
+            if (currentTransform == null) return;
+
+            string name = currentTransform.name;
+
+            if (boneDict.ContainsKey(name))
+            {
+                BoneSaveData b = boneDict[name];
+
+                // Фиксируем СТРОГО вращения суставов, а для hip — еще и локальное смещение
+                if (name == "hip")
+                {
+                    currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
+                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+                }
+                else
+                {
+                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+                }
+            }
+
+            for (int i = 0; i < currentTransform.childCount; i++)
+            {
+                ApplyBonesRecursivelyLate(currentTransform.GetChild(i), boneDict);
+            }
+        }
+    }
+
 }
