@@ -196,16 +196,28 @@ namespace DioramaMode
 
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
-            Plugin.Log.LogWarning($"[Diorama] Загрузка позы для {charName} в буфер LateUpdate... (Костей в буфере: {boneDict.Count})");
+            Plugin.Log.LogWarning($"[Diorama] Автоматическая инъекция позы для {charName}... (Костей: {boneDict.Count})");
 
             UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
             if (freePoseUI != null)
             {
-                // Синхронизируем оригинальную позицию свободной камеры игры, чтобы не улетала при закрытии
+                // 1. Синхронизируем оригинальную позицию свободной камеры игры
                 Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
 
-                // Усыпляем оригинальные гизмо-стрелочки игры и мода поз на момент загрузки
-                freePoseUI.LetRuntimeTransformSleep();
+                // 2. Выбираем персонажа на сцене, чтобы игра поняла, кого мы хотим настроить
+                GameObject targetObj = GameObject.Find(charName);
+                if (targetObj != null)
+                {
+                    freePoseUI.selectedCharacter = targetObj.transform;
+                }
+
+                // 3. БРОНЕБОЙНЫЙ МАНЕВР: Сами программно вызываем метод LetRuntimeTransformRun!
+                // Это заставит игру полностью освободить скелет от диктата Аниматора,
+                // а наш LateUpdate-патч с Priority.Last мгновенно перехватит управление и выставит позу!
+                freePoseUI.LetRuntimeTransformRun();
+
+                // Мягко гасим видимость ванильных стрелочек, чтобы они не мозолили глаза игроку сразу после загрузки
+                freePoseUI.ToggleSelectors();
             }
 
             // Записываем координаты и позу в глобальное хранилище нашего LateUpdate-патча
@@ -213,8 +225,9 @@ namespace DioramaMode
             DioramaState.CharacterTargetRotations[charName] = rot;
             DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
 
-            Plugin.Log.LogInfo($"[Diorama] Буфер LateUpdate для {charName} успешно сформирован!");
+            Plugin.Log.LogInfo($"[Diorama] Персонаж {charName} успешно переведен в режим диорамы!");
         }
+
 
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {

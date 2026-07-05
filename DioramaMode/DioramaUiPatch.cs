@@ -64,10 +64,14 @@ namespace DioramaMode
     [HarmonyPatch(typeof(TransformGizmo), "LateUpdate")]
     public class DioramaGizmoLateUpdatePatch
     {
-        [HarmonyPostfix] // Выполняется в самом конце кадра, ПОСЛЕ Аниматора игры!
+        // УСТАНАВЛИВАЕМ НАИНИЗШИЙ ПРИОРИТЕТ ДЛЯ НАШЕГО ПОСТФИКСА
+        // Это заставит Unity выполнить наш код ПОСЛЕ того, как мод Advanced Free Pose 
+        // выставил свою Т-позу. Мы перехватим управление в самый финальный миг кадра!
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyPostfix]
         public static void Postfix()
         {
-            // Работаем только если открыто окно свободной позы и у нас есть загруженные данные
+            // Работаем только если открыто окно и у нас есть загруженные данные диорамы
             if (!DioramaState.IsFreePoseWindowOpen || DioramaState.ActiveDioramaPoses.Count == 0) return;
 
             GameObject[] allObjects = Object.FindObjectsOfType<GameObject>();
@@ -78,7 +82,7 @@ namespace DioramaMode
 
                 string charName = obj.name;
 
-                // 1. Удерживаем глобальное положение тела в пространстве комнаты
+                // Удерживаем положение тела в пространстве комнаты диорамы
                 if (DioramaState.CharacterTargetPositions.TryGetValue(charName, out Vector3 targetPos))
                 {
                     obj.transform.position = targetPos;
@@ -88,7 +92,7 @@ namespace DioramaMode
                     obj.transform.rotation = targetRot;
                 }
 
-                // 2. Удерживаем все 906 костей скелета по нашему словарю
+                // Удерживаем все 186 анатомических костей скелета из JSON
                 if (DioramaState.ActiveDioramaPoses.TryGetValue(charName, out Dictionary<string, BoneSaveData> boneDict))
                 {
                     ApplyBonesRecursivelyLate(obj.transform, boneDict);
@@ -106,7 +110,6 @@ namespace DioramaMode
             {
                 BoneSaveData b = boneDict[name];
 
-                // Фиксируем СТРОГО вращения суставов, а для hip — еще и локальное смещение
                 if (name == "hip")
                 {
                     currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
@@ -124,5 +127,4 @@ namespace DioramaMode
             }
         }
     }
-
 }
