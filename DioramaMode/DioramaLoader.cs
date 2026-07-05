@@ -250,16 +250,27 @@ namespace DioramaMode
                 Plugin.Log.LogWarning($"[Diorama] Восстановление позы для: {targetChar.name} (Костей в буфере: {boneDict.Count})");
 
                 // Синхронизируем камеру игры, чтобы она не улетала при закрытии Free Pose
-                UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+                UIFreePose freePoseUI = UnityEngine.Object.FindOfType<UIFreePose>();
                 if (freePoseUI != null)
                 {
                     Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
+                }
+
+                // КРИТИЧЕСКИЙ ФИКС: Жестко выключаем NavMeshAgent игры, 
+                // чтобы навигационный движок Unity перестал швырять кость hip на крышу!
+                Component agent = targetChar.GetComponent("NavMeshAgent");
+                if (agent != null)
+                {
+                    // Выключаем его через Harmony Traverse (100% защита от ошибок компиляции)
+                    Traverse.Create(agent).Property("enabled").SetValue(false);
+                    Plugin.Log.LogWarning($"[DioramaDiagnostics] NavMeshAgent для {targetChar.name} принудительно отключен.");
                 }
 
                 // Перемещаем корневой объект персонажа строго в мировые координаты диорамы
                 targetChar.transform.position = pos;
                 targetChar.transform.rotation = rot;
 
+                // Замораживаем скорость аниматора
                 Animator anim = targetChar.GetComponent<Animator>();
                 if (anim != null) anim.speed = 0f;
 
