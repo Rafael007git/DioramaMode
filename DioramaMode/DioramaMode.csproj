@@ -66,6 +66,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="DioramaController.cs" />
+    <Compile Include="DioramaData.cs" />
+    <Compile Include="DioramaSerializer.cs" />
+    <Compile Include="DioramaUiPatch.cs" />
     <Compile Include="Plugin.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

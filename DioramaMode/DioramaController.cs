@@ -109,10 +109,9 @@ namespace DioramaMode
         {
             isPlacementMode = false;
             circleRenderer.positionCount = 0; // Скрываем круг линии
-            Plugin.Log.LogWarning($"[Diorama] Область зафиксирована! Точка центра: {currentCenterPoint}, Радиус: {circleRadius} м. Начинаем сбор костей и мебели...");
 
-            // Сюда в будущем прикрутим вызов сериализатора:
-            // DioramaSerializer.SaveScene(currentCenterPoint, circleRadius);
+            // Вызываем наш новый сканер сцены!
+            DioramaSerializer.CaptureAndSaveScene(currentCenterPoint, circleRadius);
         }
 
         private void CancelPlacementMode()
