@@ -1,7 +1,8 @@
-﻿using System;
-using System.IO;
+﻿using HarmonyLib;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using UnityEngine;
 
 namespace DioramaMode
@@ -245,13 +246,24 @@ namespace DioramaMode
             if (targetChar != null)
             {
                 Plugin.Log.LogWarning($"[Diorama] Восстановление позы для: {targetChar.name} (Костей в буфере: {boneDict.Count})");
+
+                // 1. ФИКС КАМЕРЫ: Обновляем оригинальную позицию в UIFreePose, чтобы камера не улетала при выходе!
+                UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+                if (freePoseUI != null)
+                {
+                    // Через рефлексию Harmony мягко перезаписываем приватное поле оригинальной позиции игры
+                    Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
+                }
+
+                // Перемещаем тело персонажа в пространстве мира
                 targetChar.transform.position = pos;
                 targetChar.transform.rotation = rot;
 
-                // Замораживаем аниматор, чтобы игра не сбросила позу
+                // Замораживаем аниматор, чтобы позы применялись
                 Animator anim = targetChar.GetComponent<Animator>();
                 if (anim != null) anim.speed = 0f;
 
+                // Запускаем рекурсивное восстановление по 510 костям скелета
                 ApplyBonesRecursively(targetChar.transform, boneDict);
                 Plugin.Log.LogInfo($"[Diorama] Скелет персонажа {targetChar.name} успешно восстановлен!");
             }
@@ -263,11 +275,25 @@ namespace DioramaMode
 
             string name = currentTransform.name;
 
+            // ФИКС ГЛАЗ: Полностью запрещаем менять локальную позицию для корневых узлов!
+            // Для них мы восстанавливаем только локальный поворот, чтобы глаза не улетали вперед головы
+            bool isRootNode = name == "Player" || name == "Kira" || name.Contains("Companion") || name == "Genesis8Female";
+
             if (boneDict.ContainsKey(name))
             {
                 BoneSaveData b = boneDict[name];
-                currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
-                currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+
+                if (isRootNode)
+                {
+                    // Для корней меняем ТОЛЬКО вращение, localPosition не трогаем!
+                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+                }
+                else
+                {
+                    // Для всех остальных биологических костей скелета применяем всё полностью
+                    currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
+                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+                }
             }
 
             for (int i = 0; i < currentTransform.childCount; i++)
@@ -275,6 +301,7 @@ namespace DioramaMode
                 ApplyBonesRecursively(currentTransform.GetChild(i), boneDict);
             }
         }
+
 
         private static string ExtractString(string line)
         {
