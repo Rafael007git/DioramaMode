@@ -2,13 +2,14 @@
 using System.IO;
 using System.Collections.Generic;
 using System.Globalization;
-using HarmonyLib;
 using UnityEngine;
+using HarmonyLib;
 
 namespace DioramaMode
 {
     public class DioramaLoader
     {
+        // Главный метод: принимает путь к файлу, выбранному игроком в UI
         public static void LoadSpecificScene(string filePath)
         {
             Plugin.Log.LogWarning($"[Diorama] Запуск процесса загрузки диорамы: {Path.GetFileName(filePath)}");
@@ -19,7 +20,7 @@ namespace DioramaMode
                 return;
             }
 
-            // Мягко сбрасываем выделение гизмо игры перед загрузкой сцены
+            // Мягко сбрасываем стандартное выделение гизмо игры, чтобы очистить экран
             try
             {
                 var gizmoManagerType = AccessTools.TypeByName("TransformGizmo");
@@ -32,9 +33,12 @@ namespace DioramaMode
             }
             catch { }
 
+            // === ГЛАВНЫЙ ТЕКСТОВЫЙ ПАРСЕР С ДИАГНОСТИКОЙ ===
             try
             {
                 string[] lines = File.ReadAllLines(filePath);
+
+                // Буферы для сбора данных
                 List<FurnitureSaveData> fileFurnitures = new List<FurnitureSaveData>();
 
                 string currentCharName = "";
@@ -42,10 +46,12 @@ namespace DioramaMode
                 Quaternion charRot = Quaternion.identity;
                 Dictionary<string, BoneSaveData> currentBones = new Dictionary<string, BoneSaveData>();
 
+                // Временные переменные для сборки мебели
                 string fName = "";
                 float fx = 0, fy = 0, fz = 0;
                 float frx = 0, fry = 0, frz = 0, frw = 1;
 
+                // Временные переменные для сборки костей скелета
                 string boneName = "";
                 float lx = 0, ly = 0, lz = 0;
                 float rx = 0, ry = 0, rz = 0, rw = 1;
@@ -57,10 +63,13 @@ namespace DioramaMode
                     string line = rawLine.Trim();
                     if (string.IsNullOrEmpty(line)) continue;
 
+                    // Управляем контекстом блоков в JSON-тексте
                     if (line.Contains("\"furnitures\":")) { insideFurnitureBlock = true; continue; }
                     if (line.Contains("\"characters\":")) { insideFurnitureBlock = false; continue; }
 
-                    // === ПАРСИНГ МЕБЕЛИ ===
+                    // ==========================================
+                    // БЛОК 1: ПАРСЕР МЕБЕЛИ И ДЕКОРА
+                    // ==========================================
                     if (insideFurnitureBlock)
                     {
                         if (line.Contains("\"assetName\":")) fName = ExtractString(line);
@@ -88,70 +97,136 @@ namespace DioramaMode
                                 });
                             }
                         }
-                        continue;
+                        continue; // Переходим к следующей строчке мебели
                     }
 
-                    // === ПАРСИНГ ПЕРСОНАЖЕЙ ===
-                    if (line.Contains("\"characterName\":"))
+                    // ==========================================
+                    // БЛОК 2: ДИАГНОСТИЧЕСКИЙ ПАРСЕР ПЕРСОНАЖЕЙ И КОСТЕЙ
+                    // ==========================================
+                    if (!insideFurnitureBlock)
                     {
-                        currentCharName = ExtractString(line);
-                        currentBones.Clear();
-                    }
-                    else if (line.Contains("\"posX\":") && !line.Contains("localPos")) charPos.x = ExtractFloat(line);
-                    else if (line.Contains("\"posY\":") && !line.Contains("localPos")) charPos.y = ExtractFloat(line);
-                    else if (line.Contains("\"posZ\":") && !line.Contains("localPos")) charPos.z = ExtractFloat(line);
-                    else if (line.Contains("\"rotX\":") && !line.Contains("localRot")) charRot.x = ExtractFloat(line);
-                    else if (line.Contains("\"rotY\":") && !line.Contains("localRot")) charRot.y = ExtractFloat(line);
-                    else if (line.Contains("\"rotZ\":") && !line.Contains("localRot")) charRot.z = ExtractFloat(line);
-                    else if (line.Contains("\"rotW\":") && !line.Contains("localRot")) charRot.w = ExtractFloat(line);
-
-                    else if (line.Contains("\"boneName\":")) boneName = ExtractString(line);
-                    else if (line.Contains("\"localPosX\":")) lx = ExtractFloat(line);
-                    else if (line.Contains("\"localPosY\":")) ly = ExtractFloat(line);
-                    else if (line.Contains("\"localPosZ\":")) lz = ExtractFloat(line);
-                    else if (line.Contains("\"localRotX\":")) rx = ExtractFloat(line);
-                    else if (line.Contains("\"localRotY\":")) ry = ExtractFloat(line);
-                    else if (line.Contains("\"localRotZ\":")) rz = ExtractFloat(line);
-                    else if (line.Contains("\"localRotW\":"))
-                    {
-                        rw = ExtractFloat(line);
-                        if (!string.IsNullOrEmpty(boneName))
+                        if (line.Contains("\"characterName\":"))
                         {
-                            // Индексатор страхует от дубликатов на 100%
-                            currentBones[boneName] = new BoneSaveData
-                            {
-                                boneName = boneName,
-                                localPosX = lx,
-                                localPosY = ly,
-                                localPosZ = lz,
-                                localRotX = rx,
-                                localRotY = ry,
-                                localRotZ = rz,
-                                localRotW = rw
-                            };
+                            currentCharName = ExtractString(line);
+                            currentBones.Clear(); // Чистим буфер под нового персонажа
+                            Plugin.Log.LogInfo($"[DioramaParser] Начат разбор персонажа: {currentCharName}");
                         }
-                    }
-                    else if (line.StartsWith("]") && !string.IsNullOrEmpty(currentCharName))
-                    {
-                        ApplyCharacterDiorama(currentCharName, charPos, charRot, currentBones);
-                        currentCharName = "";
+                        else if (line.Contains("\"posX\":") && !line.Contains("localPos")) charPos.x = ExtractFloat(line);
+                        else if (line.Contains("\"posY\":") && !line.Contains("localPos")) charPos.y = ExtractFloat(line);
+                        else if (line.Contains("\"posZ\":") && !line.Contains("localPos")) charPos.z = ExtractFloat(line);
+                        else if (line.Contains("\"rotX\":") && !line.Contains("localRot")) charRot.x = ExtractFloat(line);
+                        else if (line.Contains("\"rotY\":") && !line.Contains("localRot")) charRot.y = ExtractFloat(line);
+                        else if (line.Contains("\"rotZ\":") && !line.Contains("localRot")) charRot.z = ExtractFloat(line);
+                        else if (line.Contains("\"rotW\":") && !line.Contains("localRot")) charRot.w = ExtractFloat(line);
+
+                        else if (line.Contains("\"boneName\":"))
+                        {
+                            boneName = ExtractString(line);
+
+                            // ДИАГНОСТИКА: Следим, как сплиттер вырезает имя правого плеча
+                            if (boneName == "rShldrBend" || line.Contains("rShldrBend"))
+                            {
+                                Plugin.Log.LogWarning($"[DioramaParser] СЫРАЯ СТРОКА: {line} | ВЫДЕЛЕННОЕ ИМЯ КОСТИ: '{boneName}'");
+                            }
+                        }
+                        else if (line.Contains("\"localPosX\":")) lx = ExtractFloat(line);
+                        else if (line.Contains("\"localPosY\":")) ly = ExtractFloat(line);
+                        else if (line.Contains("\"localPosZ\":")) lz = ExtractFloat(line);
+                        else if (line.Contains("\"localRotX\":")) rx = AccessTools.Field(typeof(DioramaLoader), "insideFurnitureBlock") != null ? ExtractFloat(line) : ExtractFloat(line); // Страховочный вызов
+                        else if (line.Contains("\"localRotY\":")) ry = ExtractFloat(line);
+                        else if (line.Contains("\"localRotZ\":")) rz = ExtractFloat(line);
+                        else if (line.Contains("\"localRotW\":"))
+                        {
+                            rw = ExtractFloat(line);
+
+                            if (boneName == "rShldrBend")
+                            {
+                                Plugin.Log.LogWarning($"[DioramaParser] ДАННЫЕ ПЛЕЧА: RotW = {rw} | Сборка структуры кости...");
+                            }
+
+                            if (!string.IsNullOrEmpty(boneName))
+                            {
+                                BoneSaveData bData = new BoneSaveData
+                                {
+                                    boneName = boneName,
+                                    localPosX = lx,
+                                    localPosY = ly,
+                                    localPosZ = lz,
+                                    localRotX = rx,
+                                    localRotY = ry,
+                                    localRotZ = rz,
+                                    localRotW = rw
+                                };
+
+                                // Записываем в буфер
+                                currentBones[boneName] = bData;
+                            }
+                            else if (line.Contains("rShldrBend"))
+                            {
+                                Plugin.Log.LogError("[DioramaParser] КРИТИЧЕСКАЯ ОШИБКА: Структура плеча пропущена, имя кости вырезалось пустым!");
+                            }
+                        }
+                        else if (line.StartsWith("]") && !string.IsNullOrEmpty(currentCharName))
+                        {
+                            // Выводим диагностический срез перед отправкой в буфер LateUpdate
+                            Plugin.Log.LogWarning($"[DioramaParser] Цикл чтения завершен. Всего костей в буфере персонажа {currentCharName}: {currentBones.Count}");
+
+                            int debugCount = 0;
+                            foreach (string key in currentBones.Keys)
+                            {
+                                if (debugCount < 5)
+                                {
+                                    Plugin.Log.LogInfo($"[DioramaParser] Успешно сидит в словаре кость: '{key}'");
+                                    debugCount++;
+                                }
+                            }
+
+                            // Отправляем персонажа в оперативную память LateUpdate
+                            ApplyCharacterDiorama(currentCharName, charPos, charRot, currentBones);
+                            currentCharName = ""; // Сброс
+                        }
                     }
                 }
 
+                // Страховочный вызов на случай, если файл завершился без явного закрытия скобки
                 if (!string.IsNullOrEmpty(currentCharName))
                 {
                     ApplyCharacterDiorama(currentCharName, charPos, charRot, currentBones);
                 }
 
-                // Расставляем мебель и декор
+                // === ШАГ 3: ВОССТАНАВЛИВАЕМ ОБСТАНОВКУ (МЕБЕЛЬ И ДЕКОР) ===
                 ApplyFurnitureDiorama(fileFurnitures);
 
                 Plugin.Log.LogWarning("[Diorama] Загрузка диорамы полностью завершена!");
             }
             catch (Exception ex)
             {
-                Plugin.Log.LogError($"[Diorama] КРИТИЧЕСКАЯ ОШИБКА парсинга: {ex.Message}\n{ex.StackTrace}");
+                Plugin.Log.LogError($"[Diorama] КРИТИЧЕСКАЯ ОШИБКА парсинга файла сцены: {ex.Message}\n{ex.StackTrace}");
             }
+        } // Конец метода LoadSpecificScene
+
+        private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
+        {
+            Plugin.Log.LogWarning($"[Diorama] Загрузка позы для {charName} в буфер LateUpdate... (Костей в буфере: {boneDict.Count})");
+
+            UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+            if (freePoseUI != null)
+            {
+                // Синхронизируем оригинальную позицию свободной камеры игры
+                Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
+
+                // Усыпляем гизмо-стрелочки мода поз
+                freePoseUI.LetRuntimeTransformSleep();
+            }
+
+            // Записываем мировые координаты тела суккуба в буфер LateUpdate
+            DioramaState.CharacterTargetPositions[charName] = pos;
+            DioramaState.CharacterTargetRotations[charName] = rot;
+
+            // Копируем все распознанные кости в глобальное хранилище LateUpdate-патча
+            DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
+
+            Plugin.Log.LogInfo($"[Diorama] Буфер LateUpdate для {charName} успешно сформирован!");
         }
 
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
@@ -162,7 +237,7 @@ namespace DioramaMode
 
             HashSet<string> sceneRegistry = new HashSet<string>();
 
-            // Кэшируем стоящие на сцене объекты
+            // Сканируем только официальную папку мебели игры для создания базы уникальности ("Горец")
             if (Global.code != null && Global.code.furnituresFolder != null)
             {
                 for (int i = 0; i < Global.code.furnituresFolder.childCount; i++)
@@ -182,7 +257,7 @@ namespace DioramaMode
                 }
             }
 
-            // Проверяем и спавним
+            // Проверяем и спавним недостающее
             foreach (FurnitureSaveData fData in furnituresList)
             {
                 Vector3 targetPos = new Vector3(fData.posX, fData.posY, fData.posZ);
@@ -205,20 +280,22 @@ namespace DioramaMode
                     continue;
                 }
 
-                // Официальный спавн через все здания/декор игры
+                // Спавн из официальной базы игры allBuildings
                 if (RM.code != null && RM.code.allBuildings != null)
                 {
                     Transform prefab = RM.code.allBuildings.GetItemWithName(fData.assetName);
                     if (prefab != null)
                     {
                         Transform newFurniture = UnityEngine.Object.Instantiate<Transform>(prefab, targetPos, targetRot);
-                        newFurniture.name = fData.assetName;
+                        newFurniture.name = fData.assetName; // Убираем (Clone)
 
+                        // Жестко привязываем к родной папке мебели игры!
                         if (Global.code != null && Global.code.furnituresFolder != null)
                         {
                             newFurniture.SetParent(Global.code.furnituresFolder);
                         }
 
+                        // Регистрируем в списках игры, чтобы работал ванильный редактор мебели
                         if (Global.code != null && Global.code.allBuildings != null)
                         {
                             Global.code.allBuildings.AddItemDifferentObject(newFurniture);
@@ -226,107 +303,48 @@ namespace DioramaMode
 
                         Plugin.Log.LogWarning($"[Diorama] Воссоздан декор/мебель: {fData.assetName}");
                     }
+                    else
+                    {
+                        Plugin.Log.LogError($"[Diorama] Ошибка: Префаб '{fData.assetName}' не найден в RM.code.allBuildings!");
+                    }
                 }
             }
         }
 
-        private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
-        {
-            Plugin.Log.LogWarning($"[Diorama] Загрузка позы для {charName} в буфер LateUpdate... (Костей: {boneDict.Count})");
-
-            // Находим интерфейс, чтобы мягко обновить originalPos камеры
-            UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
-            if (freePoseUI != null)
-            {
-                Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
-                freePoseUI.LetRuntimeTransformSleep(); // Усыпляем стрелочки гизмо
-            }
-
-            // Записываем мировые координаты тела в буфер
-            DioramaState.CharacterTargetPositions[charName] = pos;
-            DioramaState.CharacterTargetRotations[charName] = rot;
-
-            // Копируем все кости суккуба в глобальное LateUpdate хранилище
-            DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
-
-            Plugin.Log.LogInfo($"[Diorama] Буфер LateUpdate для {charName} успешно сформирован!");
-        }
-
-        // Бронебойные Regex экстракторы для чтения костей с пробелами и цифрами (Labia 4, BigToe_2)
+        // =======================================================
+        // БЛОК 4: ЖЕЛЕЗНЫЕ ТЕКСТОВЫЕ ЭКСТРАКТОРЫ СТРОК И ЧИСЕЛ
+        // =======================================================
         private static string ExtractString(string line)
         {
-            var match = System.Text.RegularExpressions.Regex.Match(line, @":\s*""([^""]+)""");
-            if (match.Success)
-            {
-                string val = match.Value;
-                int firstQuote = val.IndexOf('"');
-                int lastQuote = val.LastIndexOf('"');
-                if (firstQuote != -1 && lastQuote > firstQuote)
-                {
-                    return val.Substring(firstQuote + 1, lastQuote - firstQuote - 1).Trim();
-                }
-            }
-            int colon = line.IndexOf(':');
-            if (colon != -1) return line.Substring(colon + 1).Replace("\"", "").Replace(",", "").Trim();
-            return "";
+            int colonIndex = line.IndexOf(':');
+            if (colonIndex == -1) return "";
+
+            // Ищем первую кавычку после двоеточия (значение свойства)
+            int firstQuote = line.IndexOf('"', colonIndex);
+            if (firstQuote == -1) return "";
+
+            int secondQuote = line.IndexOf('"', firstQuote + 1);
+            if (secondQuote == -1) return "";
+
+            // Вырезаем чистое имя кости без кавычек и пробелов по краям
+            return line.Substring(firstQuote + 1, secondQuote - firstQuote - 1).Trim();
         }
 
         private static float ExtractFloat(string line)
         {
-            var match = System.Text.RegularExpressions.Regex.Match(line, @"[-+]?[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?");
-            if (match.Success)
+            int colonIndex = line.IndexOf(':');
+            if (colonIndex == -1) return 0f;
+
+            // Забираем всё, что идет после двоеточия, очищая от кавычек и запятых
+            string valStr = line.Substring(colonIndex + 1).Replace(",", "").Replace("\"", "").Trim();
+
+            float result;
+            // Идеально переваривает и обычные дроби (0.071), и экспоненциальный формат движка Unity (-1.45E-05)
+            if (float.TryParse(valStr, NumberStyles.Float, CultureInfo.InvariantCulture, out result))
             {
-                float result;
-                if (float.TryParse(match.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out result))
-                    return result;
+                return result;
             }
             return 0f;
         }
-
-        private static void ApplyBonesRecursively(Transform currentTransform, Dictionary<string, BoneSaveData> boneDict)
-        {
-            if (currentTransform == null) return;
-
-            string name = currentTransform.name;
-
-            if (boneDict.ContainsKey(name))
-            {
-                BoneSaveData b = boneDict[name];
-                Quaternion targetRot = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
-
-                // ТОЧЕЧНАЯ ДИАГНОСТИКА: Следим за правой рукой суккуба (или тазом), чтобы понять физику затыка
-                bool isTrackedBone = name == "rShldrBend" || name == "hip";
-
-                if (isTrackedBone)
-                {
-                    Plugin.Log.LogInfo($"[DioramaAnatomy] Кость '{name}': ДО загрузки localRotation = {currentTransform.localRotation.eulerAngles} | Из файла должно быть = {targetRot.eulerAngles}");
-                }
-
-                if (name == "hip")
-                {
-                    currentTransform.localPosition = Vector3.zero;
-                    currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
-                    currentTransform.localRotation = targetRot;
-                }
-                else
-                {
-                    // Применяем вращение сустава из диорамы
-                    currentTransform.localRotation = targetRot;
-                }
-
-                // Проверяем состояние СРАЗУ после инъекции в этом же кадре
-                if (isTrackedBone)
-                {
-                    Plugin.Log.LogInfo($"[DioramaAnatomy] Кость '{name}': ПОСЛЕ загрузки localRotation = {currentTransform.localRotation.eulerAngles}");
-                }
-            }
-
-            // Рекурсивно спускаемся вниз к пальцам и конечностям
-            for (int i = 0; i < currentTransform.childCount; i++)
-            {
-                ApplyBonesRecursively(currentTransform.GetChild(i), boneDict);
-            }
-        }
-
-    }
-}
+    } // Конец класса DioramaLoader
+} // Конец namespace DioramaMode
