@@ -74,6 +74,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="DioramaConstants.cs" />
     <Compile Include="DioramaController.cs" />
     <Compile Include="DioramaData.cs" />
     <Compile Include="DioramaLoader.cs" />
