@@ -64,12 +64,12 @@ namespace DioramaMode
 
             GUILayout.Space(5);
 
-            // Кнопка 2: Загрузка сцены
+            // Кнопка 2: Загрузка самой свежей сцены диорамы
             if (GUILayout.Button("Save Load", GUILayout.Height(30)))
             {
-                Log.LogWarning("[Diorama] Нажата кнопка загрузки сцены Save Load (Логика в разработке).");
-                // Сюда мы добавим вызов UI выбора файлов сцен
+                DioramaLoader.LoadLatestScene();
             }
+
         }
     }
 }

@@ -63,12 +63,13 @@ namespace DioramaMode
                 return;
             }
 
-            // 2. Изменение диаметра круга колесиком мыши
+            // 2. Изменение диаметра круга колесиком мыши (сглаженное)
             float scroll = Input.GetAxis("Mouse ScrollWheel");
             if (Mathf.Abs(scroll) > 0.001f)
             {
-                circleRadius = Mathf.Clamp(circleRadius + (scroll * 5f), 0.5f, 20f);
-                Plugin.Log.LogInfo($"[Diorama] Радиус круга изменен на: {circleRadius} м.");
+                // Умножаем на 1f вместо 5f для плавного изменения радиуса по 10-20 см за тик
+                circleRadius = Mathf.Clamp(circleRadius + (scroll * 0.5f), 0.2f, 15f);
+                Plugin.Log.LogInfo($"[Diorama] Радиус круга изменен на: {circleRadius:F1} м.");
             }
 
             // 3. Математика луча (Рейкастинг) из камеры через курсор мыши

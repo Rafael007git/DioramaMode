@@ -69,10 +69,9 @@ namespace DioramaMode
                 }
             }
 
-            // 2. Сохраняем собранные данные в JSON файл
+            // 2. Сохраняем собранные данные (Ручная отказоустойчивая сборка JSON)
             try
             {
-                // Сохраняем в папку игры в отдельную подпапку DioramaSaves
                 string directoryPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DioramaSaves");
                 if (!Directory.Exists(directoryPath))
                 {
@@ -81,18 +80,75 @@ namespace DioramaMode
 
                 string filePath = Path.Combine(directoryPath, $"{sceneData.sceneName}.json");
 
-                // Используем встроенный в Unity JsonUtility для сериализации
-                string jsonString = JsonUtility.ToJson(sceneData, true);
-                File.WriteAllText(filePath, jsonString);
+                // Генерируем JSON-текст вручную, чтобы обойти баги JsonUtility с List<>
+                System.Text.StringBuilder sb = new System.Text.StringBuilder();
+                sb.AppendLine("{");
+                sb.AppendLine($"  \"sceneName\": \"{sceneData.sceneName}\",");
+                sb.AppendLine($"  \"saveTime\": \"{sceneData.saveTime}\",");
 
-                Plugin.Log.LogWarning($"[Diorama] УСПЕХ! Сцена успешно сохранена в файл: {filePath}");
+                // Записываем мебель
+                sb.AppendLine("  \"furnitures\": [");
+                for (int i = 0; i < sceneData.furnitures.Count; i++)
+                {
+                    var f = sceneData.furnitures[i];
+                    sb.AppendLine("    {");
+                    sb.AppendLine($"      \"assetName\": \"{f.assetName}\",");
+                    sb.AppendLine($"      \"posX\": {f.posX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"posY\": {f.posY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"posZ\": {f.posZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotX\": {f.rotX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotY\": {f.rotY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotZ\": {f.rotZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotW\": {f.rotW.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+                    sb.Append("    }" + (i < sceneData.furnitures.Count - 1 ? "," : "") + "\r\n");
+                }
+                sb.AppendLine("  ],");
 
-                // === СЮДА МЫ СЛЕДУЮЩИМ ШАГОМ ДОБАВИМ СКРИНШОТ ПРЕВЬЮ ===
+                // Записываем персонажей и кости
+                sb.AppendLine("  \"characters\": [");
+                for (int i = 0; i < sceneData.characters.Count; i++)
+                {
+                    var c = sceneData.characters[i];
+                    sb.AppendLine("    {");
+                    sb.AppendLine($"      \"characterName\": \"{c.characterName}\",");
+                    sb.AppendLine($"      \"posX\": {c.posX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"posY\": {c.posY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"posZ\": {c.posZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotX\": {c.rotX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotY\": {c.rotY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotZ\": {c.rotZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotW\": {c.rotW.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+
+                    sb.AppendLine("      \"bones\": [");
+                    for (int j = 0; j < c.bones.Count; j++)
+                    {
+                        var b = c.bones[j];
+                        sb.AppendLine("        {");
+                        sb.AppendLine($"          \"boneName\": \"{b.boneName}\",");
+                        sb.AppendLine($"          \"localPosX\": {b.localPosX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localPosY\": {b.localPosY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localPosZ\": {b.localPosZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localRotX\": {b.localRotX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localRotY\": {b.localRotY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localRotZ\": {b.localRotZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localRotW\": {b.localRotW.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+                        sb.Append("        }" + (j < c.bones.Count - 1 ? "," : "") + "\r\n");
+                    }
+                    sb.AppendLine("      ]");
+                    sb.Append("    }" + (i < sceneData.characters.Count - 1 ? "," : "") + "\r\n");
+                }
+                sb.AppendLine("  ]");
+                sb.AppendLine("}");
+
+                // Записываем готовую строку на диск
+                File.WriteAllText(filePath, sb.ToString());
+                Plugin.Log.LogWarning($"[Diorama] ЖЕЛЕЗНОЕ СОХРАНЕНИЕ УСПЕШНО! Файл записан: {filePath}");
             }
             catch (Exception ex)
             {
                 Plugin.Log.LogError($"[Diorama] КРИТИЧЕСКАЯ ОШИБКА записи файла сцены: {ex.Message}");
             }
+
         }
 
         /// <summary>
