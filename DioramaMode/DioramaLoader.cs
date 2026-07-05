@@ -247,23 +247,21 @@ namespace DioramaMode
             {
                 Plugin.Log.LogWarning($"[Diorama] Восстановление позы для: {targetChar.name} (Костей в буфере: {boneDict.Count})");
 
-                // 1. ФИКС КАМЕРЫ: Обновляем оригинальную позицию в UIFreePose, чтобы камера не улетала при выходе!
+                // Синхронизируем камеру игры, чтобы она не улетала при закрытии Free Pose
                 UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
                 if (freePoseUI != null)
                 {
-                    // Через рефлексию Harmony мягко перезаписываем приватное поле оригинальной позиции игры
                     Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
                 }
 
-                // Перемещаем тело персонажа в пространстве мира
+                // Перемещаем корневой объект персонажа строго в мировые координаты диорамы
                 targetChar.transform.position = pos;
                 targetChar.transform.rotation = rot;
 
-                // Замораживаем аниматор, чтобы позы применялись
                 Animator anim = targetChar.GetComponent<Animator>();
                 if (anim != null) anim.speed = 0f;
 
-                // Запускаем рекурсивное восстановление по 510 костям скелета
+                // Запускаем безопасное применение вращений суставов
                 ApplyBonesRecursively(targetChar.transform, boneDict);
                 Plugin.Log.LogInfo($"[Diorama] Скелет персонажа {targetChar.name} успешно восстановлен!");
             }
@@ -275,37 +273,40 @@ namespace DioramaMode
 
             string name = currentTransform.name;
 
-            // Полностью игнорируем глобальные корневые объекты верхнего уровня, 
-            // так как их мировые координаты мы уже выставили в ApplyCharacterDiorama!
+            // Пропускаем глобальные корневые объекты верхнего уровня, чтобы не двоить их координаты
             bool isGlobalRoot = name == "Player" || name == "Kira" || name.Contains("Companion") || name == "Genesis8Female";
 
             if (boneDict.ContainsKey(name) && !isGlobalRoot)
             {
                 BoneSaveData b = boneDict[name];
 
-                // ИСКЛЮЧЕНИЕ ДЛЯ ТАЗА: Только кости "hip" (тазу) разрешаем менять положение в пространстве,
-                // чтобы персонаж мог физически сесть на стул, присесть или лечь.
+                // СВОБОДНЫЙ КОСМИЧЕСКИЙ КОД ДЛЯ ТАЗА (hip)
                 if (name == "hip")
                 {
+                    // КЛЮЧЕВОЙ ФИКС: Перед тем как применить координаты из файла, 
+                    // принудительно обнуляем текущую позицию таза на сцене. 
+                    // Это полностью останавливает накопительный ракетный взлет, 
+                    // но оставляет абсолютную свободу полета на любую высоту!
+                    currentTransform.localPosition = Vector3.zero;
+
+                    // Теперь выставляем точные координаты и вращение из сохранения диорамы
                     currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
                 }
                 else
                 {
-                    // ДЛЯ ВСЕХ ОСТАЛЬНЫХ БИОЛОГИЧЕСКИХ КОСТЕЙ (Руки, ноги, пальцы, челюсть, глаза):
-                    // Применяем СТРОГО ТОЛЬКО ВРАЩЕНИЕ по кватернионам. 
-                    // Пропорции тела и глаза останутся идеально на своих анатомических местах!
+                    // Для всех остальных анатомических костей рук, ног и лица применяем строго вращения,
+                    // чтобы скелет не растягивался в Т-позу
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
                 }
             }
 
-            // Рекурсивно спускаемся дальше по цепочке суставов
+            // Идем дальше вглубь по скелету
             for (int i = 0; i < currentTransform.childCount; i++)
             {
                 ApplyBonesRecursively(currentTransform.GetChild(i), boneDict);
             }
         }
-
 
         private static string ExtractString(string line)
         {
