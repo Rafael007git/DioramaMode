@@ -5,30 +5,67 @@ using UnityEngine;
 
 namespace DioramaMode
 {
+    // === СТРУКТУРЫ ДАННЫХ ДЛЯ JSON-СЕРИАЛИЗАЦИИ ===
+    [Serializable]
+    public class DioramaSceneData
+    {
+        public string sceneName;
+        public string saveTime;
+        public List<FurnitureSaveData> furnitures = new List<FurnitureSaveData>();
+        public List<CharacterSaveData> characters = new List<CharacterSaveData>();
+    }
+
+    [Serializable]
+    public class FurnitureSaveData
+    {
+        public string assetName;
+        public float posX, posY, posZ;
+        public float rotX, rotY, rotZ, rotW;
+    }
+
+    [Serializable]
+    public class BoneSaveData
+    {
+        public string boneName;
+        public float localPosX, localPosY, localPosZ;
+        public float localRotX, localRotY, localRotZ, localRotW;
+    }
+
+    [Serializable]
+    public class CharacterSaveData
+    {
+        public string characterName;
+        public float posX, posY, posZ;
+        public float rotX, rotY, rotZ, rotW;
+        public List<BoneSaveData> bones = new List<BoneSaveData>();
+    }
+
+    // === ГЛАВНЫЙ КЛАСС СКАНИРОВАНИЯ И ЗАПИСИ ===
     public class DioramaSerializer
     {
         public static void CaptureAndSaveScene(Vector3 centerPoint, float radius)
         {
-            Plugin.Log.LogWarning($"[Diorama] Начало сканирования области. Центр: {centerPoint}, Радиус: {radius}");
+            Plugin.Log.LogWarning($"[Diorama] Начало сканирования области. Центр: {centerPoint}, Радиус: {radius} м.");
 
             DioramaSceneData sceneData = new DioramaSceneData();
             sceneData.sceneName = $"Diorama_{DateTime.Now:yyyyMMdd_HHmmss}";
             sceneData.saveTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
-            // 1. Находим все объекты на сцене
+            // Находим все объекты на сцене хаба
             GameObject[] allObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
 
             foreach (GameObject obj in allObjects)
             {
                 if (obj == null) continue;
 
-                // Проверяем расстояние от центра круга до объекта
+                // Проверяем, попадает ли объект в радиус нашего зеленого круга
                 float distance = Vector3.Distance(centerPoint, obj.transform.position);
-                if (distance > radius) continue; // Объект вне круга — игнорируем
+                if (distance > radius) continue;
 
-                // ИДЕАЛЬНЫЙ СБОР МЕБЕЛИ И ДЕКОРА
-                // Проверяем, принадлежит ли объект официальной папке расставленных предметов
-                bool isPlayerPlacedItem = obj.transform.parent == Global.code.furnituresFolder;
+                // === АКТУАЛЬНЫЙ СБОР МЕБЕЛИ И ДЕКОРА ===
+                // Сканируем строго официальную папку расставленных предметов игры
+                bool isPlayerPlacedItem = (Global.code != null && Global.code.furnituresFolder != null) &&
+                                          (obj.transform.parent == Global.code.furnituresFolder);
 
                 if (isPlayerPlacedItem && obj.name != "All")
                 {
@@ -47,9 +84,7 @@ namespace DioramaMode
                     Plugin.Log.LogInfo($"[Diorama] В диораму добавлен объект обстановки: {obj.name}");
                 }
 
-
-                // СБОР СУККУБОВ / ПЕРСОНАЖЕЙ
-                // В She Will Punish Me на персонажах всегда висит скрипт CharacterCustomization
+                // === АКТУАЛЬНЫЙ СБОР ПЕРСОНАЖЕЙ (СУККУБОВ) ===
                 if (obj.GetComponent<CharacterCustomization>() != null)
                 {
                     CharacterSaveData cData = new CharacterSaveData
@@ -64,15 +99,14 @@ namespace DioramaMode
                         rotW = obj.transform.rotation.w
                     };
 
-                    // Запускаем рекурсивный сбор всех костей этого персонажа
+                    // Запускаем рекурсивный анатомический обход костей
                     GetBonesRecursively(obj.transform, cData.bones);
 
                     sceneData.characters.Add(cData);
-                    Plugin.Log.LogWarning($"[Diorama] В диораму добавлен персонаж: {obj.name} (Записано костей: {cData.bones.Count})");
+                    Plugin.Log.LogWarning($"[Diorama] В диораму добавлен персонаж: {obj.name} (Записано биологических костей: {cData.bones.Count})");
                 }
             }
-
-            // 2. Сохраняем собранные данные (Ручная отказоустойчивая сборка JSON)
+            // === КОРРЕКТНОЕ ТЕКСТОВОЕ СОХРАНЕНИЕ НА ДИСК ===
             try
             {
                 string directoryPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DioramaSaves");
@@ -83,13 +117,12 @@ namespace DioramaMode
 
                 string filePath = Path.Combine(directoryPath, $"{sceneData.sceneName}.json");
 
-                // Генерируем JSON-текст вручную, чтобы обойти баги JsonUtility с List<>
                 System.Text.StringBuilder sb = new System.Text.StringBuilder();
                 sb.AppendLine("{");
                 sb.AppendLine($"  \"sceneName\": \"{sceneData.sceneName}\",");
                 sb.AppendLine($"  \"saveTime\": \"{sceneData.saveTime}\",");
 
-                // Записываем мебель
+                // Запись мебели и декора
                 sb.AppendLine("  \"furnitures\": [");
                 for (int i = 0; i < sceneData.furnitures.Count; i++)
                 {
@@ -107,7 +140,7 @@ namespace DioramaMode
                 }
                 sb.AppendLine("  ],");
 
-                // Записываем персонажей и кости
+                // Запись персонажей и их костей
                 sb.AppendLine("  \"characters\": [");
                 for (int i = 0; i < sceneData.characters.Count; i++)
                 {
@@ -143,7 +176,6 @@ namespace DioramaMode
                 sb.AppendLine("  ]");
                 sb.AppendLine("}");
 
-                // Записываем готовую строку на диск
                 File.WriteAllText(filePath, sb.ToString());
                 Plugin.Log.LogWarning($"[Diorama] ЖЕЛЕЗНОЕ СОХРАНЕНИЕ УСПЕШНО! Файл записан: {filePath}");
             }
@@ -151,23 +183,25 @@ namespace DioramaMode
             {
                 Plugin.Log.LogError($"[Diorama] КРИТИЧЕСКАЯ ОШИБКА записи файла сцены: {ex.Message}");
             }
-
-        }
-
+        } // Конец метода CaptureAndSaveScene
         /// <summary>
-        /// Рекурсивная функция обхода дерева костей Unity
+        /// Сверхчистый анатомический сканер по жесткому эталонному словарю костей
         /// </summary>
         private static void GetBonesRecursively(Transform currentTransform, List<BoneSaveData> boneList)
         {
             if (currentTransform == null) return;
 
-            // Мы пропускаем MeshRenderer-ы и саму геометрию одежды, нам нужны только кости (Transform-ы скелета)
-            // Обычно кости не содержат компонентов Renderer
-            if (currentTransform.GetComponent<Renderer>() == null)
+            string name = currentTransform.name;
+
+            // Сверяемся с внешним файлом констант DioramaConstants.cs
+            // Корни компаньонок пропускаем по вхождению ключевого слова Companion
+            bool isAnatomyBone = DioramaConstants.AnatomyBoneRegistry.Contains(name) || name.Contains("Companion");
+
+            if (isAnatomyBone)
             {
                 BoneSaveData bData = new BoneSaveData
                 {
-                    boneName = currentTransform.name,
+                    boneName = name,
                     localPosX = currentTransform.localPosition.x,
                     localPosY = currentTransform.localPosition.y,
                     localPosZ = currentTransform.localPosition.z,
@@ -179,11 +213,11 @@ namespace DioramaMode
                 boneList.Add(bData);
             }
 
-            // Рекурсивно идем вглубь по всем дочерним объектам (костям-детям)
+            // Бескомпромиссно спускаемся по иерархии Unity к дочерним объектам
             for (int i = 0; i < currentTransform.childCount; i++)
             {
                 GetBonesRecursively(currentTransform.GetChild(i), boneList);
             }
         }
-    }
-}
+    } // Конец класса DioramaSerializer
+} // Конец namespace

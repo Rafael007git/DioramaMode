@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace DioramaMode
 {
@@ -25,7 +24,6 @@ namespace DioramaMode
     public class BoneSaveData
     {
         public string boneName;
-        // Используем локальные координаты, чтобы поза не ломалась при перемещении тела
         public float localPosX, localPosY, localPosZ;
         public float localRotX, localRotY, localRotZ, localRotW;
     }

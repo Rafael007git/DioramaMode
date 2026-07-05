@@ -19,20 +19,25 @@ namespace DioramaMode
         private void Awake()
         {
             Log = Logger;
+
             var harmony = new Harmony(PluginGuid);
             harmony.PatchAll();
+
             Log.LogInfo($"{PluginName} успешно инициализирован!");
 
+            // Создаем глобальный контроллер проекции круга в памяти Unity
             GameObject controllerObj = new GameObject("Diorama_Global_Controller");
             controllerObj.AddComponent<DioramaController>();
             DontDestroyOnLoad(controllerObj);
         }
 
+        // Рисуем интерфейс поверх игры
         private void OnGUI()
         {
+            // Окошко рисуется ТОЛЬКО если игра зашла в режим UIFreePose
             if (DioramaState.IsFreePoseWindowOpen)
             {
-                // Окно управления
+                // Окно управления кнопками
                 DioramaState.WindowRect = GUILayout.Window(999, DioramaState.WindowRect, DrawDioramaWindow, "Diorama Mode");
 
                 // Окно выбора файлов (рисуется только если нажали Save Load)
@@ -48,6 +53,7 @@ namespace DioramaMode
             GUI.DragWindow(new Rect(0, 0, 220, 20));
             GUILayout.Space(10);
 
+            // Кнопка 1: Запуск проекции для сохранения сцены
             if (GUILayout.Button("Scene Save", GUILayout.Height(35)))
             {
                 if (DioramaController.Instance != null)
@@ -58,7 +64,7 @@ namespace DioramaMode
 
             GUILayout.Space(8);
 
-            // Кнопка открытия/закрытия менеджера файлов
+            // Кнопка 2: Открытие/закрытие менеджера файлов для загрузки
             string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Save Load";
             if (GUILayout.Button(loadBtnText, GUILayout.Height(35)))
             {
@@ -70,7 +76,7 @@ namespace DioramaMode
             }
         }
 
-        // Окно со списком файлов сохранений
+        // Окно со списком файлов сохранений диорам
         private void DrawFileSelectionWindow(int windowID)
         {
             GUI.DragWindow(new Rect(0, 0, 350, 20));
@@ -83,7 +89,7 @@ namespace DioramaMode
 
             GUILayout.Space(5);
 
-            // Включаем область прокрутки (скроллбар)
+            // Включаем область прокрутки (скроллбар) для файлов
             DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(330), GUILayout.Height(320));
 
             if (DioramaState.AvailableFiles.Count == 0)
@@ -99,16 +105,16 @@ namespace DioramaMode
                     // Делаем горизонтальную строчку: Имя файла + Кнопка загрузки
                     GUILayout.BeginHorizontal(GUI.skin.box);
 
-                    // Выводим имя файла (обрезая расширение .json для красоты)
+                    // Выводим имя файла без расширения .json
                     string displayName = fileName.Replace(".json", "");
                     GUILayout.Label(displayName, GUILayout.Width(200));
 
-                    // Кнопка загрузки конкретного файла
+                    // Кнопка загрузки конкретного файла диорамы
                     if (GUILayout.Button("Load", GUILayout.Width(60), GUILayout.Height(22)))
                     {
                         Log.LogWarning($"[Diorama] Запрос на загрузку файла: {fileName}");
 
-                        // Вызываем наш точечный метод загрузки, передавая ему полный путь к выбранному файлу
+                        // Вызываем наш точечный метод загрузки, передавая ему полный путь
                         DioramaLoader.LoadSpecificScene(fullPath);
                     }
 
@@ -119,7 +125,7 @@ namespace DioramaMode
             GUILayout.EndScrollView();
         }
 
-        // Функция обновления списка файлов на диске
+        // Функция сканирования папки на диске
         private void RefreshSaveFilesList()
         {
             DioramaState.AvailableFiles.Clear();
@@ -128,7 +134,7 @@ namespace DioramaMode
             if (Directory.Exists(directoryPath))
             {
                 string[] files = Directory.GetFiles(directoryPath, "*.json");
-                Array.Sort(files); // Сортируем по имени/дате
+                Array.Sort(files); // Сортируем
 
                 // Переворачиваем массив, чтобы самые свежие сохранения были СВЕРХУ списка
                 Array.Reverse(files);
