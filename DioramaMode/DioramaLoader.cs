@@ -147,6 +147,7 @@ namespace DioramaMode
                 Plugin.Log.LogError($"[Diorama] КРИТИЧЕСКАЯ ОШИБКА парсинга файла сцены: {ex.Message}\n{ex.StackTrace}");
             }
         }
+
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
             if (furnituresList.Count == 0) return;
@@ -229,6 +230,7 @@ namespace DioramaMode
                 }
             }
         }
+
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
             GameObject[] allObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
@@ -272,36 +274,42 @@ namespace DioramaMode
             if (currentTransform == null) return;
 
             string name = currentTransform.name;
-
-            // Пропускаем глобальные корневые объекты верхнего уровня, чтобы не двоить их координаты
             bool isGlobalRoot = name == "Player" || name == "Kira" || name.Contains("Companion") || name == "Genesis8Female";
 
             if (boneDict.ContainsKey(name) && !isGlobalRoot)
             {
                 BoneSaveData b = boneDict[name];
 
-                // СВОБОДНЫЙ КОСМИЧЕСКИЙ КОД ДЛЯ ТАЗА (hip)
+                // Проверяем текущую высоту кости НА СЦЕНЕ ДО применения наших координат
+                float currentLocalY = currentTransform.localPosition.y;
+
                 if (name == "hip")
                 {
-                    // КЛЮЧЕВОЙ ФИКС: Перед тем как применить координаты из файла, 
-                    // принудительно обнуляем текущую позицию таза на сцене. 
-                    // Это полностью останавливает накопительный ракетный взлет, 
-                    // но оставляет абсолютную свободу полета на любую высоту!
-                    currentTransform.localPosition = Vector3.zero;
+                    // Логируем стартовое состояние таза перед сбросом
+                    Plugin.Log.LogInfo($"[DioramaDiagnostics] Кость 'hip': текущий Y на сцене = {currentLocalY:F3} | Y в файле = {b.localPosY:F3}");
 
-                    // Теперь выставляем точные координаты и вращение из сохранения диорамы
+                    currentTransform.localPosition = Vector3.zero;
                     currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+
+                    // Проверяем состояние СРАЗУ ПОСЛЕ применения
+                    Plugin.Log.LogInfo($"[DioramaDiagnostics] Кость 'hip': результирующий Y после загрузки = {currentTransform.localPosition.y:F3}");
                 }
                 else
                 {
-                    // Для всех остальных анатомических костей рук, ног и лица применяем строго вращения,
-                    // чтобы скелет не растягивался в Т-позу
+                    // Для всех остальных костей мы применяли ТОЛЬКО вращение.
+                    // ЕСЛИ при этом персонаж всё равно летит вверх, значит КТО-ТО ДРУГОЙ (внешний мод) 
+                    // насильно меняет localPosition этих костей в рантайме!
+                    // Давайте поймаем этот момент:
+                    if (Mathf.Abs(currentLocalY) > 2.0f)
+                    {
+                        Plugin.Log.LogError($"[DioramaDiagnostics] ОБНАРУЖЕН ИСТОЧНИК ПОДЪЕМНОЙ СИЛЫ! Кость '{name}' имеет аномальный Y = {currentLocalY:F3}!");
+                    }
+
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
                 }
             }
 
-            // Идем дальше вглубь по скелету
             for (int i = 0; i < currentTransform.childCount; i++)
             {
                 ApplyBonesRecursively(currentTransform.GetChild(i), boneDict);
