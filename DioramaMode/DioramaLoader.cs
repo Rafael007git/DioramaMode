@@ -1,15 +1,14 @@
-﻿using HarmonyLib;
-using System;
+﻿using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
+using HarmonyLib;
 using UnityEngine;
 
 namespace DioramaMode
 {
     public class DioramaLoader
     {
-        // Главный метод загрузки: принимает путь к файлу, выбранному в UI списка
         public static void LoadSpecificScene(string filePath)
         {
             Plugin.Log.LogWarning($"[Diorama] Запуск процесса загрузки диорамы: {Path.GetFileName(filePath)}");
@@ -20,12 +19,22 @@ namespace DioramaMode
                 return;
             }
 
+            // Мягко сбрасываем выделение гизмо игры перед загрузкой сцены
             try
             {
-                // Читаем абсолютно все строки из файла
-                string[] lines = File.ReadAllLines(filePath);
+                var gizmoManagerType = AccessTools.TypeByName("TransformGizmo");
+                var gizmoInstanceField = AccessTools.Field(gizmoManagerType, "transformGizmo_");
+                var gizmoInstance = gizmoInstanceField?.GetValue(null);
+                if (gizmoInstance != null)
+                {
+                    AccessTools.Method(gizmoManagerType, "ClearGroup")?.Invoke(gizmoInstance, null);
+                }
+            }
+            catch { }
 
-                // Буферы для сбора данных из файла
+            try
+            {
+                string[] lines = File.ReadAllLines(filePath);
                 List<FurnitureSaveData> fileFurnitures = new List<FurnitureSaveData>();
 
                 string currentCharName = "";
@@ -33,12 +42,10 @@ namespace DioramaMode
                 Quaternion charRot = Quaternion.identity;
                 Dictionary<string, BoneSaveData> currentBones = new Dictionary<string, BoneSaveData>();
 
-                // Временные переменные для сборки мебели
                 string fName = "";
                 float fx = 0, fy = 0, fz = 0;
                 float frx = 0, fry = 0, frz = 0, frw = 1;
 
-                // Временные переменные для сборки костей скелета
                 string boneName = "";
                 float lx = 0, ly = 0, lz = 0;
                 float rx = 0, ry = 0, rz = 0, rw = 1;
@@ -50,11 +57,10 @@ namespace DioramaMode
                     string line = rawLine.Trim();
                     if (string.IsNullOrEmpty(line)) continue;
 
-                    // Управляем контекстом блоков
                     if (line.Contains("\"furnitures\":")) { insideFurnitureBlock = true; continue; }
                     if (line.Contains("\"characters\":")) { insideFurnitureBlock = false; continue; }
 
-                    // === ПАРСИНГ МЕБЕЛИ И ДЕКОРА ===
+                    // === ПАРСИНГ МЕБЕЛИ ===
                     if (insideFurnitureBlock)
                     {
                         if (line.Contains("\"assetName\":")) fName = ExtractString(line);
@@ -85,11 +91,11 @@ namespace DioramaMode
                         continue;
                     }
 
-                    // === ПАРСИНГ ПЕРСОНАЖЕЙ И КОСТЕЙ ===
+                    // === ПАРСИНГ ПЕРСОНАЖЕЙ ===
                     if (line.Contains("\"characterName\":"))
                     {
                         currentCharName = ExtractString(line);
-                        currentBones.Clear(); // Очищаем буфер под кости нового персонажа
+                        currentBones.Clear();
                     }
                     else if (line.Contains("\"posX\":") && !line.Contains("localPos")) charPos.x = ExtractFloat(line);
                     else if (line.Contains("\"posY\":") && !line.Contains("localPos")) charPos.y = ExtractFloat(line);
@@ -111,7 +117,7 @@ namespace DioramaMode
                         rw = ExtractFloat(line);
                         if (!string.IsNullOrEmpty(boneName))
                         {
-                            // БРОНЕБОЙНЫЙ ИНДЕКСАТОР: намертво защищает от падения на парных предметах (Beast Bracers)
+                            // Индексатор страхует от дубликатов на 100%
                             currentBones[boneName] = new BoneSaveData
                             {
                                 boneName = boneName,
@@ -137,26 +143,25 @@ namespace DioramaMode
                     ApplyCharacterDiorama(currentCharName, charPos, charRot, currentBones);
                 }
 
-                // === ШАГ 2: ВОССТАНАВЛИВАЕМ МЕБЕЛЬ И ДЕКОР В ПРАВИЛЬНУЮ ПАПКУ ===
+                // Расставляем мебель и декор
                 ApplyFurnitureDiorama(fileFurnitures);
 
                 Plugin.Log.LogWarning("[Diorama] Загрузка диорамы полностью завершена!");
             }
             catch (Exception ex)
             {
-                Plugin.Log.LogError($"[Diorama] КРИТИЧЕСКАЯ ОШИБКА парсинга файла сцены: {ex.Message}\n{ex.StackTrace}");
+                Plugin.Log.LogError($"[Diorama] КРИТИЧЕСКАЯ ОШИБКА парсинга: {ex.Message}\n{ex.StackTrace}");
             }
         }
-
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
             if (furnituresList.Count == 0) return;
 
-            Plugin.Log.LogWarning($"[Diorama] Обработка расстановки предметов диорамы. Всего в списке: {furnituresList.Count}");
+            Plugin.Log.LogWarning($"[Diorama] Расстановка предметов обстановки. Всего в списке: {furnituresList.Count}");
 
             HashSet<string> sceneRegistry = new HashSet<string>();
 
-            // Сканируем только официальную папку мебели игры для создания базы уникальности
+            // Кэшируем стоящие на сцене объекты
             if (Global.code != null && Global.code.furnituresFolder != null)
             {
                 for (int i = 0; i < Global.code.furnituresFolder.childCount; i++)
@@ -164,7 +169,6 @@ namespace DioramaMode
                     Transform child = Global.code.furnituresFolder.GetChild(i);
                     if (child == null) continue;
 
-                    // Округляем до десятых долей метра и целых градусов
                     float px = Mathf.Round(child.position.x * 10f) / 10f;
                     float py = Mathf.Round(child.position.y * 10f) / 10f;
                     float pz = Mathf.Round(child.position.z * 10f) / 10f;
@@ -177,7 +181,7 @@ namespace DioramaMode
                 }
             }
 
-            // Проверяем и спавним предметы из файла диорамы
+            // Проверяем и спавним
             foreach (FurnitureSaveData fData in furnituresList)
             {
                 Vector3 targetPos = new Vector3(fData.posX, fData.posY, fData.posZ);
@@ -196,41 +200,34 @@ namespace DioramaMode
 
                 if (sceneRegistry.Contains(key1) || sceneRegistry.Contains(key2))
                 {
-                    Plugin.Log.LogInfo($"[Diorama] Предмет '{fData.assetName}' уже существует в этой точке. Пропуск спавна.");
+                    Plugin.Log.LogInfo($"[Diorama] Предмет '{fData.assetName}' уже существует. Пропуск.");
                     continue;
                 }
 
-                // Спавн через ОФИЦИАЛЬНУЮ базу построек и декора игры RM
+                // Официальный спавн через все здания/декор игры
                 if (RM.code != null && RM.code.allBuildings != null)
                 {
                     Transform prefab = RM.code.allBuildings.GetItemWithName(fData.assetName);
                     if (prefab != null)
                     {
                         Transform newFurniture = UnityEngine.Object.Instantiate<Transform>(prefab, targetPos, targetRot);
-                        newFurniture.name = fData.assetName; // Убираем (Clone)
+                        newFurniture.name = fData.assetName;
 
-                        // Жестко привязываем к родной скрытой папке игры!
                         if (Global.code != null && Global.code.furnituresFolder != null)
                         {
                             newFurniture.SetParent(Global.code.furnituresFolder);
                         }
 
-                        // Регистрируем в списках построек, чтобы работал оригинальный ванильный редактор мебели
                         if (Global.code != null && Global.code.allBuildings != null)
                         {
                             Global.code.allBuildings.AddItemDifferentObject(newFurniture);
                         }
 
-                        Plugin.Log.LogWarning($"[Diorama] Диорама успешно воссоздала декор/мебель: {fData.assetName}");
-                    }
-                    else
-                    {
-                        Plugin.Log.LogError($"[Diorama] Ошибка: Префаб '{fData.assetName}' не найден в RM.code.allBuildings!");
+                        Plugin.Log.LogWarning($"[Diorama] Воссоздан декор/мебель: {fData.assetName}");
                     }
                 }
             }
         }
-
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
             GameObject[] allObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
@@ -249,30 +246,34 @@ namespace DioramaMode
             {
                 Plugin.Log.LogWarning($"[Diorama] Восстановление позы для: {targetChar.name} (Костей в буфере: {boneDict.Count})");
 
-                // Синхронизируем камеру игры, чтобы она не улетала при закрытии Free Pose
                 UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
                 if (freePoseUI != null)
                 {
+                    // Синхронизируем камеру игры, чтобы она не теряла персонажа при закрытии Free Pose
                     Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
+
+                    // УМНЫЙ ВАНИЛЬНЫЙ МАНЕВР: Усыпляем рантайм-трансформы мода поз
+                    freePoseUI.LetRuntimeTransformSleep();
                 }
 
-                // КРИТИЧЕСКИЙ ФИКС: Жестко выключаем NavMeshAgent игры, 
-                // чтобы навигационный движок Unity перестал швырять кость hip на крышу!
+                // Принудительно гасим NavMeshAgent на период инъекции
                 Component agent = targetChar.GetComponent("NavMeshAgent");
                 if (agent != null)
                 {
-                    // Выключаем его через Harmony Traverse (100% защита от ошибок компиляции)
                     Traverse.Create(agent).Property("enabled").SetValue(false);
-                    Plugin.Log.LogWarning($"[DioramaDiagnostics] NavMeshAgent для {targetChar.name} принудительно отключен.");
                 }
 
                 // Перемещаем корневой объект персонажа строго в мировые координаты диорамы
                 targetChar.transform.position = pos;
                 targetChar.transform.rotation = rot;
 
-                // Замораживаем скорость аниматора
-                Animator anim = targetChar.GetComponent<Animator>();
-                if (anim != null) anim.speed = 0f;
+                // ПОБЕДА НАД ПЕРЕМИНАНИЕМ НОГ: Включаем ванильный аватар "статуи"
+                CharacterCustomization component = targetChar.GetComponent<CharacterCustomization>();
+                if (component != null && component.anim != null && RM.code != null)
+                {
+                    component.anim.avatar = RM.code.genericAvatar;
+                    component.anim.speed = 0f;
+                }
 
                 // Запускаем безопасное применение вращений суставов
                 ApplyBonesRecursively(targetChar.transform, boneDict);
@@ -291,32 +292,16 @@ namespace DioramaMode
             {
                 BoneSaveData b = boneDict[name];
 
-                // Проверяем текущую высоту кости НА СЦЕНЕ ДО применения наших координат
-                float currentLocalY = currentTransform.localPosition.y;
-
                 if (name == "hip")
                 {
-                    // Логируем стартовое состояние таза перед сбросом
-                    Plugin.Log.LogInfo($"[DioramaDiagnostics] Кость 'hip': текущий Y на сцене = {currentLocalY:F3} | Y в файле = {b.localPosY:F3}");
-
+                    // Полная космическая свобода полета: сбрасываем таз в 0 перед установкой
                     currentTransform.localPosition = Vector3.zero;
                     currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
-
-                    // Проверяем состояние СРАЗУ ПОСЛЕ применения
-                    Plugin.Log.LogInfo($"[DioramaDiagnostics] Кость 'hip': результирующий Y после загрузки = {currentTransform.localPosition.y:F3}");
                 }
                 else
                 {
-                    // Для всех остальных костей мы применяли ТОЛЬКО вращение.
-                    // ЕСЛИ при этом персонаж всё равно летит вверх, значит КТО-ТО ДРУГОЙ (внешний мод) 
-                    // насильно меняет localPosition этих костей в рантайме!
-                    // Давайте поймаем этот момент:
-                    if (Mathf.Abs(currentLocalY) > 2.0f)
-                    {
-                        Plugin.Log.LogError($"[DioramaDiagnostics] ОБНАРУЖЕН ИСТОЧНИК ПОДЪЕМНОЙ СИЛЫ! Кость '{name}' имеет аномальный Y = {currentLocalY:F3}!");
-                    }
-
+                    // Ключицы, пальцы рук и ног, челюсть и глаза крутим строго по кватернионам взгляда
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
                 }
             }
@@ -347,5 +332,5 @@ namespace DioramaMode
             if (float.TryParse(valStr, NumberStyles.Float, CultureInfo.InvariantCulture, out result)) return result;
             return 0f;
         }
-    } // Конец класса DioramaLoader
-} // Конец namespace
+    }
+}
