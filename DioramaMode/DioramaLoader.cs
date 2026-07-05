@@ -153,6 +153,7 @@ namespace DioramaMode
                 Plugin.Log.LogError($"[Diorama] КРИТИЧЕСКАЯ ОШИБКА парсинга: {ex.Message}\n{ex.StackTrace}");
             }
         }
+
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
             if (furnituresList.Count == 0) return;
@@ -228,6 +229,7 @@ namespace DioramaMode
                 }
             }
         }
+
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
             GameObject[] allObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
@@ -249,35 +251,50 @@ namespace DioramaMode
                 UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
                 if (freePoseUI != null)
                 {
-                    // Синхронизируем камеру игры, чтобы она не теряла персонажа при закрытии Free Pose
                     Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
 
-                    // УМНЫЙ ВАНИЛЬНЫЙ МАНЕВР: Усыпляем рантайм-трансформы мода поз
+                    // Усыпляем внешние гизмо-контроллеры мода поз
                     freePoseUI.LetRuntimeTransformSleep();
-                }
-
-                // Принудительно гасим NavMeshAgent на период инъекции
-                Component agent = targetChar.GetComponent("NavMeshAgent");
-                if (agent != null)
-                {
-                    Traverse.Create(agent).Property("enabled").SetValue(false);
                 }
 
                 // Перемещаем корневой объект персонажа строго в мировые координаты диорамы
                 targetChar.transform.position = pos;
                 targetChar.transform.rotation = rot;
 
-                // ПОБЕДА НАД ПЕРЕМИНАНИЕМ НОГ: Включаем ванильный аватар "статуи"
                 CharacterCustomization component = targetChar.GetComponent<CharacterCustomization>();
                 if (component != null && component.anim != null && RM.code != null)
                 {
+                    // 1. Включаем скорость Аниматора на максимум, чтобы он согласился принять команду обновления
+                    component.anim.enabled = true;
+                    component.anim.speed = 1f;
+
+                    // Переключаем аватар на дефолтный статичный, как в PoseButtonClicked
                     component.anim.avatar = RM.code.genericAvatar;
+
+                    // 2. Применяем наши 186 чистых анатомических костей (вращения суставов)
+                    ApplyBonesRecursively(targetChar.transform, boneDict);
+
+                    // 3. БРОНЕБОЙНЫЙ ПИНОК: Насильно заставляем Unity пересчитать и зафиксировать позу костей прямо сейчас!
+                    component.anim.Update(0f);
+
+                    // 4. Замораживаем скорость аниматора обратно в 0, чтобы поза не сбрасывалась игрой
                     component.anim.speed = 0f;
                 }
 
-                // Запускаем безопасное применение вращений суставов
-                ApplyBonesRecursively(targetChar.transform, boneDict);
-                Plugin.Log.LogInfo($"[Diorama] Скелет персонажа {targetChar.name} успешно восстановлен!");
+                // Очищаем стандартную группу выделения гизмо, чтобы убрать возможные лаги выделения костей
+                try
+                {
+                    var gizmoManagerType = HarmonyLib.AccessTools.TypeByName("TransformGizmo");
+                    var gizmoInstanceField = HarmonyLib.AccessTools.Field(gizmoManagerType, "transformGizmo_");
+                    var gizmoInstance = gizmoInstanceField?.GetValue(null);
+                    if (gizmoInstance != null)
+                    {
+                        HarmonyLib.AccessTools.Method(gizmoManagerType, "ClearGroup")?.Invoke(gizmoInstance, null);
+                    }
+                }
+                catch { }
+
+                Plugin.Log.LogInfo($"[Diorama] Скелет персонажа {targetChar.name} успешно зафиксирован в рантайме!");
             }
         }
 
@@ -286,26 +303,40 @@ namespace DioramaMode
             if (currentTransform == null) return;
 
             string name = currentTransform.name;
-            bool isGlobalRoot = name == "Player" || name == "Kira" || name.Contains("Companion") || name == "Genesis8Female";
 
-            if (boneDict.ContainsKey(name) && !isGlobalRoot)
+            if (boneDict.ContainsKey(name))
             {
                 BoneSaveData b = boneDict[name];
+                Quaternion targetRot = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+
+                // ТОЧЕЧНАЯ ДИАГНОСТИКА: Следим за правой рукой суккуба (или тазом), чтобы понять физику затыка
+                bool isTrackedBone = name == "rShldrBend" || name == "hip";
+
+                if (isTrackedBone)
+                {
+                    Plugin.Log.LogInfo($"[DioramaAnatomy] Кость '{name}': ДО загрузки localRotation = {currentTransform.localRotation.eulerAngles} | Из файла должно быть = {targetRot.eulerAngles}");
+                }
 
                 if (name == "hip")
                 {
-                    // Полная космическая свобода полета: сбрасываем таз в 0 перед установкой
                     currentTransform.localPosition = Vector3.zero;
                     currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
-                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+                    currentTransform.localRotation = targetRot;
                 }
                 else
                 {
-                    // Ключицы, пальцы рук и ног, челюсть и глаза крутим строго по кватернионам взгляда
-                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+                    // Применяем вращение сустава из диорамы
+                    currentTransform.localRotation = targetRot;
+                }
+
+                // Проверяем состояние СРАЗУ после инъекции в этом же кадре
+                if (isTrackedBone)
+                {
+                    Plugin.Log.LogInfo($"[DioramaAnatomy] Кость '{name}': ПОСЛЕ загрузки localRotation = {currentTransform.localRotation.eulerAngles}");
                 }
             }
 
+            // Рекурсивно спускаемся вниз к пальцам и конечностям
             for (int i = 0; i < currentTransform.childCount; i++)
             {
                 ApplyBonesRecursively(currentTransform.GetChild(i), boneDict);
