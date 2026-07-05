@@ -26,9 +26,11 @@ namespace DioramaMode
                 float distance = Vector3.Distance(centerPoint, obj.transform.position);
                 if (distance > radius) continue; // Объект вне круга — игнорируем
 
-                // СБОР МЕБЕЛИ
-                // Проверяем наличие компонента Furniture. Также исключаем системный объект "All"
-                if (obj.GetComponent<Furniture>() != null && obj.name != "All")
+                // ИДЕАЛЬНЫЙ СБОР МЕБЕЛИ И ДЕКОРА
+                // Проверяем, принадлежит ли объект официальной папке расставленных предметов
+                bool isPlayerPlacedItem = obj.transform.parent == Global.code.furnituresFolder;
+
+                if (isPlayerPlacedItem && obj.name != "All")
                 {
                     FurnitureSaveData fData = new FurnitureSaveData
                     {
@@ -42,8 +44,9 @@ namespace DioramaMode
                         rotW = obj.transform.rotation.w
                     };
                     sceneData.furnitures.Add(fData);
-                    Plugin.Log.LogInfo($"[Diorama] В диораму добавлена мебель: {obj.name}");
+                    Plugin.Log.LogInfo($"[Diorama] В диораму добавлен объект обстановки: {obj.name}");
                 }
+
 
                 // СБОР СУККУБОВ / ПЕРСОНАЖЕЙ
                 // В She Will Punish Me на персонажах всегда висит скрипт CharacterCustomization
