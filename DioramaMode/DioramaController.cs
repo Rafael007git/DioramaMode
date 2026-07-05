@@ -20,25 +20,29 @@ namespace DioramaMode
 
         private void SetupLineRenderer()
         {
-            // Создаем игровой объект для отрисовки круга на полу
             GameObject lineObj = new GameObject("Diorama_Circle_Renderer");
             lineObj.transform.SetParent(this.transform);
             circleRenderer = lineObj.AddComponent<LineRenderer>();
 
-            // Настраиваем толщину линии зеленого круга
-            circleRenderer.startWidth = 0.05f;
-            circleRenderer.endWidth = 0.05f;
+            // Делаем линию чуть потолще для лучшей видимости
+            circleRenderer.startWidth = 0.08f;
+            circleRenderer.endWidth = 0.08f;
             circleRenderer.positionCount = 0;
             circleRenderer.useWorldSpace = true;
 
-            // Используем стандартный спрайтовый шейдер Unity, чтобы не зависеть от материалов игры
-            Shader spriteShader = Shader.Find("Sprites/Default");
-            if (spriteShader != null)
+            // Используем Unlit/Color — этот шейдер горит сам по себе и игнорирует темноту или тени замка
+            Shader unlitShader = Shader.Find("Unlit/Color");
+            if (unlitShader == null) unlitShader = Shader.Find("Sprites/Default"); // Резервный вариант
+
+            if (unlitShader != null)
             {
-                Material lineMaterial = new Material(spriteShader);
-                lineMaterial.color = new Color(0f, 1f, 0f, 0.5f); // Зеленый, полупрозрачный
+                Material lineMaterial = new Material(unlitShader);
+                lineMaterial.color = new Color(0f, 1f, 0f, 0.8f); // Яркий зеленый
                 circleRenderer.material = lineMaterial;
             }
+
+            // Принудительно заставляем линию рендериться поверх прозрачных объектов
+            circleRenderer.sortingOrder = 999;
         }
 
         public void StartSceneSaveMode()
@@ -71,8 +75,16 @@ namespace DioramaMode
             if (Camera.main != null)
             {
                 Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-                // Создаем виртуальную горизонтальную плоскость на уровне пола (высота Y = 0)
-                Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+
+                // Берем реальную высоту, на которой сейчас стоит игрок в замке
+                float playerHeight = 0f;
+                if (Player.code != null)
+                {
+                    playerHeight = Player.code.transform.position.y;
+                }
+
+                // Создаем плоскость строго на уровне ног суккуба игрока
+                Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, playerHeight, 0f));
 
                 float enter;
                 if (groundPlane.Raycast(ray, out enter))
@@ -100,8 +112,8 @@ namespace DioramaMode
                 float x = Mathf.Sin(angle) * radius;
                 float z = Mathf.Cos(angle) * radius;
 
-                // Приподнимаем линию на 5 см над полом, чтобы она не мерцала в текстурах земли
-                circleRenderer.SetPosition(i, new Vector3(center.x + x, center.y + 0.05f, center.z + z));
+                // Приподнимаем круг на 15 см над полом, чтобы он точно не утонул в коврах или плитах
+                circleRenderer.SetPosition(i, new Vector3(center.x + x, center.y + 0.15f, center.z + z));
             }
         }
 
