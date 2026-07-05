@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DioramaMode
@@ -7,7 +8,15 @@ namespace DioramaMode
     public class DioramaState
     {
         public static bool IsFreePoseWindowOpen = false;
-        public static Rect WindowRect = new Rect(20, 20, 200, 120); // Координаты и размер нашего окошка UI
+
+        // Размеры главного окна
+        public static Rect WindowRect = new Rect(20, 20, 220, 150);
+
+        // Переменные для окна выбора файлов
+        public static bool IsSelectFileWindowOpen = false;
+        public static Rect FileWindowRect = new Rect(250, 20, 350, 400); // Окно выбора появится правее основного
+        public static List<string> AvailableFiles = new List<string>();
+        public static Vector2 ScrollPosition = Vector2.zero; // Для прокрутки, если файлов много
     }
 
     [HarmonyPatch(typeof(UIFreePose), "Open")]

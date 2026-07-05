@@ -2,6 +2,7 @@
 using BepInEx.Logging;
 using HarmonyLib;
 using System;
+using System.IO;
 using UnityEngine;
 
 namespace DioramaMode
@@ -18,58 +19,123 @@ namespace DioramaMode
         private void Awake()
         {
             Log = Logger;
-
             var harmony = new Harmony(PluginGuid);
             harmony.PatchAll();
-
             Log.LogInfo($"{PluginName} успешно инициализирован!");
 
-            // Создаем глобальный контроллер проекции круга в памяти Unity
             GameObject controllerObj = new GameObject("Diorama_Global_Controller");
             controllerObj.AddComponent<DioramaController>();
             DontDestroyOnLoad(controllerObj);
         }
 
-        // Рисуем интерфейс поверх игры
         private void OnGUI()
         {
-            // Окошко рисуется ТОЛЬКО если игра зашла в режим UIFreePose
             if (DioramaState.IsFreePoseWindowOpen)
             {
-                // Инициализируем стандартное GUI-окно Unity с заголовком "Diorama Mode"
+                // Окно управления
                 DioramaState.WindowRect = GUILayout.Window(999, DioramaState.WindowRect, DrawDioramaWindow, "Diorama Mode");
+
+                // Окно выбора файлов (рисуется только если нажали Save Load)
+                if (DioramaState.IsSelectFileWindowOpen)
+                {
+                    DioramaState.FileWindowRect = GUILayout.Window(998, DioramaState.FileWindowRect, DrawFileSelectionWindow, "Select Diorama Scene");
+                }
             }
         }
 
-        // Наполнение нашего интерфейсного окошка
         private void DrawDioramaWindow(int windowID)
         {
-            // Делаем окно перетаскиваемым мышкой за заголовок
-            GUI.DragWindow(new Rect(0, 0, 200, 20));
-
+            GUI.DragWindow(new Rect(0, 0, 220, 20));
             GUILayout.Space(10);
 
-            // Кнопка 1: Запуск проекции для сохранения сцены
-            if (GUILayout.Button("Scene Save", GUILayout.Height(30)))
+            if (GUILayout.Button("Scene Save", GUILayout.Height(35)))
             {
                 if (DioramaController.Instance != null)
                 {
                     DioramaController.Instance.StartSceneSaveMode();
                 }
-                else
+            }
+
+            GUILayout.Space(8);
+
+            // Кнопка открытия/закрытия менеджера файлов
+            string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Save Load";
+            if (GUILayout.Button(loadBtnText, GUILayout.Height(35)))
+            {
+                DioramaState.IsSelectFileWindowOpen = !DioramaState.IsSelectFileWindowOpen;
+                if (DioramaState.IsSelectFileWindowOpen)
                 {
-                    Log.LogError("[Diorama] Ошибка: Компонент DioramaController не найден в памяти!");
+                    RefreshSaveFilesList();
                 }
+            }
+        }
+
+        // Окно со списком файлов сохранений
+        private void DrawFileSelectionWindow(int windowID)
+        {
+            GUI.DragWindow(new Rect(0, 0, 350, 20));
+            GUILayout.Space(5);
+
+            if (GUILayout.Button("Refresh List", GUILayout.Height(25)))
+            {
+                RefreshSaveFilesList();
             }
 
             GUILayout.Space(5);
 
-            // Кнопка 2: Загрузка самой свежей сцены диорамы
-            if (GUILayout.Button("Save Load", GUILayout.Height(30)))
+            // Включаем область прокрутки (скроллбар)
+            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(330), GUILayout.Height(320));
+
+            if (DioramaState.AvailableFiles.Count == 0)
             {
-                DioramaLoader.LoadLatestScene();
+                GUILayout.Label("No diorama scenes found in DioramaSaves/ folder.");
+            }
+            else
+            {
+                foreach (string fullPath in DioramaState.AvailableFiles)
+                {
+                    string fileName = Path.GetFileName(fullPath);
+
+                    // Делаем горизонтальную строчку: Имя файла + Кнопка загрузки
+                    GUILayout.BeginHorizontal(GUI.skin.box);
+
+                    // Выводим имя файла (обрезая расширение .json для красоты)
+                    string displayName = fileName.Replace(".json", "");
+                    GUILayout.Label(displayName, GUILayout.Width(200));
+
+                    // Кнопка загрузки конкретного файла
+                    if (GUILayout.Button("Load", GUILayout.Width(60), GUILayout.Height(22)))
+                    {
+                        Log.LogWarning($"[Diorama] Запрос на загрузку файла: {fileName}");
+
+                        // Вызываем наш точечный метод загрузки, передавая ему полный путь к выбранному файлу
+                        DioramaLoader.LoadSpecificScene(fullPath);
+                    }
+
+                    GUILayout.EndHorizontal();
+                }
             }
 
+            GUILayout.EndScrollView();
+        }
+
+        // Функция обновления списка файлов на диске
+        private void RefreshSaveFilesList()
+        {
+            DioramaState.AvailableFiles.Clear();
+            string directoryPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DioramaSaves");
+
+            if (Directory.Exists(directoryPath))
+            {
+                string[] files = Directory.GetFiles(directoryPath, "*.json");
+                Array.Sort(files); // Сортируем по имени/дате
+
+                // Переворачиваем массив, чтобы самые свежие сохранения были СВЕРХУ списка
+                Array.Reverse(files);
+
+                DioramaState.AvailableFiles.AddRange(files);
+                Log.LogInfo($"[Diorama] Обновлен список файлов. Найдено диорам: {files.Length}");
+            }
         }
     }
 }
