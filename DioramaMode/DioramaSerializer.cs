@@ -62,20 +62,19 @@ namespace DioramaMode
                     // Создаем временный щит уникальности для текущего суккуба
                     HashSet<string> addedBonesShield = new HashSet<string>();
 
-                    // Запускаем рекурсивный анатомический обход, передавая щит уникальности костей
+                    // Запускаем рекурсивный анатомический обход
                     GetBonesRecursively(obj.transform, cData.bones, addedBonesShield);
 
                     sceneData.characters.Add(cData);
                     Plugin.Log.LogWarning($"[Diorama] Записан персонаж: {obj.name} (Чистых биологических костей: {cData.bones.Count})");
                 }
-
             }
 
             // Запись JSON на диск
             try
             {
-                string directoryPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DioramaSaves");
-                if (!Directory.Exists(directoryPath)) Directory.CreateDirectory(directoryPath);
+                // Использование глобального безопасного пути
+                string directoryPath = Plugin.SavesDirectory;
 
                 string filePath = Path.Combine(directoryPath, $"{sceneData.sceneName}.json");
                 System.Text.StringBuilder sb = new System.Text.StringBuilder();
@@ -135,74 +134,70 @@ namespace DioramaMode
                 sb.AppendLine("}");
 
                 File.WriteAllText(filePath, sb.ToString());
-                Plugin.Log.LogWarning($"[Diorama] JSON успешно сохранен: {filePath}");
-            }
-            catch (Exception ex) { Plugin.Log.LogError($"[Diorama Save Error] {ex.Message}"); }
+                Plugin.Log.LogWarning($"[Diorama] Диорама успешно сохранена в JSON: {filePath}");
 
-            // СОЗДАНИЕ РОДНОГО ПРЕВЬЮ-СКРИНШОТА ИГРЫ
-            try
-            {
-                UIFreePose ui = UnityEngine.Object.FindObjectOfType<UIFreePose>();
-                if (ui != null && Global.code != null && Global.code.freeCamera != null)
+                // === СОЗДАНИЕ ПРЕВЬЮ-СКРИНШОТА ИГРЫ ===
+                try
                 {
-                    Camera freeCam = Global.code.freeCamera.GetComponent<Camera>();
-                    TakePhotos photoTaker = ui.GetComponent<TakePhotos>();
-                    if (freeCam != null && photoTaker != null)
+                    UIFreePose ui = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+                    if (ui != null && Global.code != null && Global.code.freeCamera != null)
                     {
-                        Texture2D screenshot = photoTaker.CameraCapture(freeCam, new Rect(0f, 0f, 300f, 300f), "");
-                        if (screenshot != null)
+                        Camera freeCam = Global.code.freeCamera.GetComponent<Camera>();
+                        TakePhotos photoTaker = ui.GetComponent<TakePhotos>();
+                        if (freeCam != null && photoTaker != null)
                         {
-                            byte[] bytes = screenshot.EncodeToPNG();
-                            string imgPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DioramaSaves/" + sceneData.sceneName + ".png");
-                            File.WriteAllBytes(imgPath, bytes);
-                            Plugin.Log.LogWarning($"[Diorama] Превью диорамы успешно сохранено: {imgPath}");
+                            Texture2D screenshot = photoTaker.CameraCapture(freeCam, new Rect(0f, 0f, 300f, 300f), "");
+                            if (screenshot != null)
+                            {
+                                byte[] bytes = screenshot.EncodeToPNG();
+                                string imgPath = Path.Combine(Plugin.SavesDirectory, sceneData.sceneName + ".png");
+                                File.WriteAllBytes(imgPath, bytes);
+                                Plugin.Log.LogWarning($"[Diorama] Превью диорамы успешно сохранено: {imgPath}");
+                                UnityEngine.Object.Destroy(screenshot);
+                            }
                         }
                     }
                 }
-            }
-            catch (Exception ex) { Plugin.Log.LogError($"[Diorama Photo Error] {ex.Message}"); }
-        }
-
-        private static void GetBonesRecursively(Transform currentTransform, List<BoneSaveData> boneList, HashSet<string> addedBones)
-        {
-            if (currentTransform == null) return;
-
-            string name = currentTransform.name;
-
-            // Проверяем по нашему жесткому словарю констант пальцев и ключиц
-            bool isAnatomyBone = DioramaConstants.AnatomyBoneRegistry.Contains(name) || name.Contains("Companion");
-
-            // ЗАЩИТА ОТ ДУБЛИКАТОВ ОДЕЖДЫ:
-            // 1. Кость не должна иметь компонентов рендеринга (одежда/меш ткани)
-            // 2. Мы еще НЕ записывали кость с таким именем для этого персонажа в текущем сеансе!
-            bool isVisualMesh = currentTransform.GetComponent<Renderer>() != null ||
-                                 currentTransform.GetComponent<SkinnedMeshRenderer>() != null;
-
-            if (isAnatomyBone && !isVisualMesh && !addedBones.Contains(name))
-            {
-                // Фиксируем имя как уникальное, повторно мы его не возьмем!
-                addedBones.Add(name);
-
-                BoneSaveData bData = new BoneSaveData
+                catch (Exception ex)
                 {
-                    boneName = name,
-                    localPosX = currentTransform.localPosition.x,
-                    localPosY = currentTransform.localPosition.y,
-                    localPosZ = currentTransform.localPosition.z,
-                    localRotX = currentTransform.localRotation.x,
-                    localRotY = currentTransform.localRotation.y,
-                    localRotZ = currentTransform.localRotation.z,
-                    localRotW = currentTransform.localRotation.w
-                };
-                boneList.Add(bData);
+                    Plugin.Log.LogError($"[Diorama Photo Error] {ex.Message}");
+                }
             }
-
-            // Идем глубь по скелету
-            for (int i = 0; i < currentTransform.childCount; i++)
+            catch (Exception ex)
             {
-                GetBonesRecursively(currentTransform.GetChild(i), boneList, addedBones);
+                Plugin.Log.LogError($"[Diorama Serialize Error] Ошибка сохранения JSON: {ex.Message}");
             }
         }
 
-    }
-}
+        // Рекурсивный метод сбора костей персонажа
+        private static void GetBonesRecursively(Transform current, List<BoneSaveData> bonesList, HashSet<string> shield)
+        {
+            if (current == null) return;
+
+            // Если эта кость еще не была добавлена текущему персонажу
+            if (!shield.Contains(current.name))
+            {
+                shield.Add(current.name);
+
+                // Записываем её имя, локальную позицию и локальный поворот
+                bonesList.Add(new BoneSaveData
+                {
+                    boneName = current.name,
+                    localPosX = current.localPosition.x,
+                    localPosY = current.localPosition.y,
+                    localPosZ = current.localPosition.z,
+                    localRotX = current.localRotation.x,
+                    localRotY = current.localRotation.y,
+                    localRotZ = current.localRotation.z,
+                    localRotW = current.localRotation.w
+                });
+            }
+
+            // Рекурсивно идем глубже по иерархии костей (анатомическому дереву)
+            for (int i = 0; i < current.childCount; i++)
+            {
+                GetBonesRecursively(current.GetChild(i), bonesList, shield);
+            }
+        }
+    } // Конец класса DioramaSerializer
+} // Конец пространства имен DioramaMode

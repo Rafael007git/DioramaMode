@@ -16,11 +16,29 @@ namespace DioramaMode
 
         public static ManualLogSource Log;
 
+        // 1. Глобальная переменная для безопасного пути к сохранениям
+        public static string SavesDirectory { get; private set; }
+
         private void Awake()
         {
             Log = Logger;
             var harmony = new Harmony(PluginGuid);
             harmony.PatchAll();
+
+            // Инициализируем безопасный путь в BepInEx/config/ и создаем папку
+            SavesDirectory = Path.Combine(Paths.ConfigPath, "DioramaSaves");
+            if (!Directory.Exists(SavesDirectory))
+            {
+                Directory.CreateDirectory(SavesDirectory);
+            }
+
+            // 2. Установка начальных координат окон (чтобы не появлялись в левом верхнем углу)
+            // Главное небольшое окошко (220х150) — справа по центру экрана
+            DioramaState.WindowRect = new Rect((Screen.width - 250) / 1f, (Screen.height - 350) / 2f, 220, 150);
+
+            // Окно выбора файлов (385х420) — справа по центру экрана
+            DioramaState.FileWindowRect = new Rect((Screen.width - 415) / 1f, (Screen.height - 200) / 2f, 385, 420);
+
             Log.LogInfo($"{PluginName} успешно инициализирован!");
 
             GameObject controllerObj = new GameObject("Diorama_Global_Controller");
@@ -32,17 +50,28 @@ namespace DioramaMode
         {
             if (DioramaState.IsFreePoseWindowOpen)
             {
-                DioramaState.WindowRect = GUILayout.Window(999, DioramaState.WindowRect, DrawDioramaWindow, "Diorama Mode");
+                // Заменили GUILayout.Window на GUI.Window для корректного перетаскивания и фиксированных размеров Rect
+                DioramaState.WindowRect = GUI.Window(999, DioramaState.WindowRect, DrawDioramaWindow, "Diorama Mode");
 
                 if (DioramaState.IsSelectFileWindowOpen)
                 {
-                    DioramaState.FileWindowRect = GUILayout.Window(998, DioramaState.FileWindowRect, DrawFileSelectionWindow, "Select Diorama Scene");
+                    DioramaState.FileWindowRect = GUI.Window(998, DioramaState.FileWindowRect, DrawFileSelectionWindow, "Select Diorama Scene");
                 }
             }
         }
 
         private void DrawDioramaWindow(int windowID)
         {
+            // 3. Блокировка кликов сквозь главное окно
+            if (DioramaState.WindowRect.Contains(Event.current.mousePosition))
+            {
+                GUI.BringWindowToFront(windowID);
+                if (Event.current.type == EventType.MouseDown || Event.current.type == EventType.MouseUp)
+                {
+                    Event.current.Use();
+                }
+            }
+
             GUI.DragWindow(new Rect(0, 0, 220, 20));
             GUILayout.Space(10);
 
@@ -69,6 +98,16 @@ namespace DioramaMode
 
         private void DrawFileSelectionWindow(int windowID)
         {
+            // 3. Блокировка кликов сквозь окно выбора файлов
+            if (DioramaState.FileWindowRect.Contains(Event.current.mousePosition))
+            {
+                GUI.BringWindowToFront(windowID);
+                if (Event.current.type == EventType.MouseDown || Event.current.type == EventType.MouseUp)
+                {
+                    Event.current.Use();
+                }
+            }
+
             GUI.DragWindow(new Rect(0, 0, 380, 20));
             GUILayout.Space(5);
 
@@ -79,18 +118,20 @@ namespace DioramaMode
 
             GUILayout.Space(5);
 
-            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(360), GUILayout.Height(320));
+            // Немного расширили скроллбаунд, чтобы верстка не ломалась при появлении вертикального скролла
+            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(365), GUILayout.Height(320));
 
             if (DioramaState.AvailableFiles.Count == 0)
             {
-                GUILayout.Label("No diorama scenes found in DioramaSaves/ folder.");
+                GUILayout.Label("No diorama scenes found in config folder.");
             }
             else
             {
                 foreach (string fullPath in DioramaState.AvailableFiles)
                 {
                     string fileName = Path.GetFileName(fullPath);
-                    string displayName = fileName.Replace(".json", "");
+                    // Заменили небезопасный .Replace на правильное получение имени без расширения
+                    string displayName = Path.GetFileNameWithoutExtension(fullPath);
 
                     GUILayout.BeginHorizontal(GUI.skin.box);
 
@@ -133,7 +174,9 @@ namespace DioramaMode
             }
             DioramaState.LoadedPreviews.Clear();
 
-            string directoryPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DioramaSaves");
+            // 4. Используем новую общую переменную пути к папке
+            string directoryPath = Plugin.SavesDirectory;
+
             if (Directory.Exists(directoryPath))
             {
                 string[] files = Directory.GetFiles(directoryPath, "*.json");
@@ -144,7 +187,8 @@ namespace DioramaMode
                 foreach (string jsonPath in files)
                 {
                     string fileName = Path.GetFileName(jsonPath);
-                    string pngPath = jsonPath.Replace(".json", ".png");
+                    // Заменили .Replace на безопасный ChangeExtension
+                    string pngPath = Path.ChangeExtension(jsonPath, ".png");
 
                     if (File.Exists(pngPath))
                     {
