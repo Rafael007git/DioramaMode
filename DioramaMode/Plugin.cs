@@ -146,11 +146,11 @@ namespace DioramaMode
 
                     if (DioramaState.LoadedPreviews.TryGetValue(fileName, out Texture2D previewTex) && previewTex != null)
                     {
-                        GUILayout.Label(previewTex, GUILayout.Width(60), GUILayout.Height(60));
+                        GUILayout.Label(previewTex, GUILayout.Width(90), GUILayout.Height(90));
                     }
                     else
                     {
-                        GUILayout.Box("No Pic", GUILayout.Width(60), GUILayout.Height(60));
+                        GUILayout.Box("No Pic", GUILayout.Width(90), GUILayout.Height(40));
                     }
 
                     GUILayout.Space(10);
