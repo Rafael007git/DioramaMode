@@ -44,7 +44,7 @@ namespace DioramaMode
                     Plugin.Log.LogInfo($"[Diorama] В диораму добавлен предмет: {obj.name}");
                 }
 
-                // Сбор персонажей
+                // === АКТУАЛЬНЫЙ СБОР ПЕРСОНАЖЕЙ ===
                 if (obj.GetComponent<CharacterCustomization>() != null)
                 {
                     CharacterSaveData cData = new CharacterSaveData
@@ -59,10 +59,16 @@ namespace DioramaMode
                         rotW = obj.transform.rotation.w
                     };
 
-                    GetBonesRecursively(obj.transform, cData.bones);
+                    // Создаем временный щит уникальности для текущего суккуба
+                    HashSet<string> addedBonesShield = new HashSet<string>();
+
+                    // Запускаем рекурсивный анатомический обход, передавая щит уникальности костей
+                    GetBonesRecursively(obj.transform, cData.bones, addedBonesShield);
+
                     sceneData.characters.Add(cData);
-                    Plugin.Log.LogWarning($"[Diorama] Записан персонаж {obj.name} (Анатомических костей: {cData.bones.Count})");
+                    Plugin.Log.LogWarning($"[Diorama] Записан персонаж: {obj.name} (Чистых биологических костей: {cData.bones.Count})");
                 }
+
             }
 
             // Запись JSON на диск
@@ -157,16 +163,27 @@ namespace DioramaMode
             catch (Exception ex) { Plugin.Log.LogError($"[Diorama Photo Error] {ex.Message}"); }
         }
 
-        private static void GetBonesRecursively(Transform currentTransform, List<BoneSaveData> boneList)
+        private static void GetBonesRecursively(Transform currentTransform, List<BoneSaveData> boneList, HashSet<string> addedBones)
         {
             if (currentTransform == null) return;
+
             string name = currentTransform.name;
 
+            // Проверяем по нашему жесткому словарю констант пальцев и ключиц
             bool isAnatomyBone = DioramaConstants.AnatomyBoneRegistry.Contains(name) || name.Contains("Companion");
 
-            if (isAnatomyBone)
+            // ЗАЩИТА ОТ ДУБЛИКАТОВ ОДЕЖДЫ:
+            // 1. Кость не должна иметь компонентов рендеринга (одежда/меш ткани)
+            // 2. Мы еще НЕ записывали кость с таким именем для этого персонажа в текущем сеансе!
+            bool isVisualMesh = currentTransform.GetComponent<Renderer>() != null ||
+                                 currentTransform.GetComponent<SkinnedMeshRenderer>() != null;
+
+            if (isAnatomyBone && !isVisualMesh && !addedBones.Contains(name))
             {
-                boneList.Add(new BoneSaveData
+                // Фиксируем имя как уникальное, повторно мы его не возьмем!
+                addedBones.Add(name);
+
+                BoneSaveData bData = new BoneSaveData
                 {
                     boneName = name,
                     localPosX = currentTransform.localPosition.x,
@@ -176,10 +193,16 @@ namespace DioramaMode
                     localRotY = currentTransform.localRotation.y,
                     localRotZ = currentTransform.localRotation.z,
                     localRotW = currentTransform.localRotation.w
-                });
+                };
+                boneList.Add(bData);
             }
 
-            for (int i = 0; i < currentTransform.childCount; i++) GetBonesRecursively(currentTransform.GetChild(i), boneList);
+            // Идем глубь по скелету
+            for (int i = 0; i < currentTransform.childCount; i++)
+            {
+                GetBonesRecursively(currentTransform.GetChild(i), boneList, addedBones);
+            }
         }
+
     }
 }
