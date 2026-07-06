@@ -32,12 +32,14 @@ namespace DioramaMode
                 Directory.CreateDirectory(SavesDirectory);
             }
 
-            // 2. Установка начальных координат окон (чтобы не появлялись в левом верхнем углу)
-            // Главное небольшое окошко (220х150) — справа по центру экрана
-            DioramaState.WindowRect = new Rect((Screen.width - 250) / 1f, (Screen.height - 350) / 2f, 220, 150);
+            // 2. Установка начальных координат окон (вертикальный стек у правого края)
+            float startY = (Screen.height - 580) / 2f; // Начальная точка по вертикали для всей группы окон
 
-            // Окно выбора файлов (385х420) — справа по центру экрана
-            DioramaState.FileWindowRect = new Rect((Screen.width - 415) / 1f, (Screen.height - 200) / 2f, 385, 420);
+            // Главное окошко (220х150) — сверху
+            DioramaState.WindowRect = new Rect(Screen.width - 240, startY, 220, 150);
+
+            // Окно выбора файлов (385х420) — открывается строго под главным с небольшим отступом влево (так как оно шире)
+            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 150 + 10, 385, 420);
 
             Log.LogInfo($"{PluginName} успешно инициализирован!");
 
