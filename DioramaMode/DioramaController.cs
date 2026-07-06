@@ -110,8 +110,6 @@ namespace DioramaMode
                 }
                 else
                 {
-                    // Запасной вариант математического поиска пола (как у вас в сохранении), 
-                    // если мышка улетела туда, где нет физических коллайдеров пола
                     float playerHeight = (Player.code != null) ? Player.code.transform.position.y : 0f;
                     Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, playerHeight, 0f));
                     if (groundPlane.Raycast(ray, out float enter))
@@ -120,9 +118,13 @@ namespace DioramaMode
                     }
                 }
 
-                // 2. Вращение превью кнопками Q / E или стрелочками влево/вправо
-                if (Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.Q)) currentPreviewRotation -= 120f * Time.deltaTime;
-                if (Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.E)) currentPreviewRotation += 120f * Time.deltaTime;
+                // 2. ВРАЩЕНИЕ СЦЕНЫ НА КОЛЕСИКО МЫШИ (Обновленный блок)
+                float scroll = Input.GetAxis("Mouse ScrollWheel");
+                if (Mathf.Abs(scroll) > 0.001f)
+                {
+                    // Умножаем на 500f или 1000f, чтобы крутилось ощутимо и быстро, а не по одному градусу
+                    currentPreviewRotation += scroll * 500f * Time.deltaTime;
+                }
 
                 previewRootObj.transform.rotation = Quaternion.Euler(0f, currentPreviewRotation, 0f);
 
