@@ -123,6 +123,7 @@ namespace DioramaMode
             // === НОВЫЙ БЛОК НАСТРОЕК ЗАГРУЗКИ ===
             GUILayout.BeginHorizontal(GUI.skin.box);
             DioramaState.IncludeFurniture = GUILayout.Toggle(DioramaState.IncludeFurniture, " Include Furniture");
+            DioramaState.FreePlacement = GUILayout.Toggle(DioramaState.FreePlacement, " Free Placement");
             GUILayout.EndHorizontal();
             // ===================================
 
@@ -158,12 +159,32 @@ namespace DioramaMode
                     GUILayout.Label(displayName, GUILayout.Width(200));
                     GUILayout.Space(5);
 
+                    // ИСПРАВЛЕННАЯ КНОПКА ЗАГРУЗКИ (Сохранили оригинальные размеры 80х25)
                     if (GUILayout.Button("Load Scene", GUILayout.Width(80), GUILayout.Height(25)))
                     {
-                        Log.LogWarning($"[Diorama] Запрос на загрузку файла: {fileName} (Furniture: {DioramaState.IncludeFurniture})");
+                        Log.LogWarning($"[Diorama] Запрос на загрузку файла: {fileName}");
 
-                        // Передаем значение флага в ваш метод загрузки
-                        DioramaLoader.LoadSpecificScene(fullPath);
+                        // 1. Сначала просто парсим файл в память (данные осядут в буферах DioramaState)
+                        DioramaLoader.ParseJsonFile(fullPath);
+
+                        // 2. Проверяем режим размещения
+                        if (DioramaState.FreePlacement)
+                        {
+                            // Находим контроллер в сцене и запускаем режим превью мышкой
+                            if (DioramaController.Instance != null)
+                            {
+                                DioramaController.Instance.SetupPlacementPreview();
+                            }
+                            else
+                            {
+                                Log.LogError("[Diorama] Ошибка: Глобальный контроллер сцены DioramaController не найден!");
+                            }
+                        }
+                        else
+                        {
+                            // Обычная загрузка по старым мировым координатам из файла
+                            DioramaLoader.SpawnSceneInstantly();
+                        }
                     }
                     GUILayout.EndVertical();
 

@@ -16,7 +16,7 @@ namespace DioramaMode
         public static Vector2 ScrollPosition = Vector2.zero;
         public static Dictionary<string, Texture2D> LoadedPreviews = new Dictionary<string, Texture2D>();
         public static bool IncludeFurniture = true; // По умолчанию включено
-        public static bool FreePlacement = false; // По умолчанию включено
+        public static bool FreePlacement = false; // По умолчанию выключено
 
         // Хранилище активной позы: ИмяПерсонажа -> (ИмяКости -> ДанныеКости)
         public static Dictionary<string, Dictionary<string, BoneSaveData>> ActiveDioramaPoses = new Dictionary<string, Dictionary<string, BoneSaveData>>();
@@ -24,6 +24,10 @@ namespace DioramaMode
         // Мировые координаты тел из диорамы: ИмяПерсонажа -> Позиция/Ротация
         public static Dictionary<string, Vector3> CharacterTargetPositions = new Dictionary<string, Vector3>();
         public static Dictionary<string, Quaternion> CharacterTargetRotations = new Dictionary<string, Quaternion>();
+
+        public static bool IsPlacingPreview = false; // Активен ли режим расстановки мышкой
+        public static List<FurnitureSaveData> PendingFurnitures = new List<FurnitureSaveData>();
+        public static List<CharacterSaveData> PendingCharacters = new List<CharacterSaveData>();
     }
 
     [HarmonyPatch(typeof(UIFreePose), "Open")]
