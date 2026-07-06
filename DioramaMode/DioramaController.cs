@@ -61,7 +61,7 @@ namespace DioramaMode
             float scroll = Input.GetAxis("Mouse ScrollWheel");
             if (Mathf.Abs(scroll) > 0.001f)
             {
-                circleRadius = Mathf.Clamp(circleRadius + (scroll * 1.5f), 0.2f, 15f);
+                circleRadius = Mathf.Clamp(circleRadius + (scroll * 0.2f), 0.2f, 15f);
                 Plugin.Log.LogInfo($"[Diorama]  Радиус круга изменен на: {circleRadius:F1} м.");
             }
 

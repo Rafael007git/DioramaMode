@@ -46,7 +46,7 @@ namespace DioramaMode
             GUI.DragWindow(new Rect(0, 0, 220, 20));
             GUILayout.Space(10);
 
-            if (GUILayout.Button("Scene Save", GUILayout.Height(35)))
+            if (GUILayout.Button("Save Scene", GUILayout.Height(35)))
             {
                 if (DioramaController.Instance != null)
                 {
@@ -56,7 +56,7 @@ namespace DioramaMode
 
             GUILayout.Space(8);
 
-            string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Save Load";
+            string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Load Scene";
             if (GUILayout.Button(loadBtnText, GUILayout.Height(35)))
             {
                 DioramaState.IsSelectFileWindowOpen = !DioramaState.IsSelectFileWindowOpen;
