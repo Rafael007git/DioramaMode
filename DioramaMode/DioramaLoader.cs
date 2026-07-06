@@ -231,7 +231,8 @@ namespace DioramaMode
 
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
-            if (furnituresList.Count == 0) return;
+            // Если флаг снят ИЛИ список пуст — мгновенно выходим
+            if (!DioramaState.IncludeFurniture || furnituresList.Count == 0) return;
 
             Plugin.Log.LogWarning($"[Diorama] Расстановка предметов обстановки. Всего в списке: {furnituresList.Count}");
 

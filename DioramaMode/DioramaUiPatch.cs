@@ -15,6 +15,8 @@ namespace DioramaMode
         public static List<string> AvailableFiles = new List<string>();
         public static Vector2 ScrollPosition = Vector2.zero;
         public static Dictionary<string, Texture2D> LoadedPreviews = new Dictionary<string, Texture2D>();
+        public static bool IncludeFurniture = true; // По умолчанию включено
+        public static bool FreePlacement = false; // По умолчанию включено
 
         // Хранилище активной позы: ИмяПерсонажа -> (ИмяКости -> ДанныеКости)
         public static Dictionary<string, Dictionary<string, BoneSaveData>> ActiveDioramaPoses = new Dictionary<string, Dictionary<string, BoneSaveData>>();

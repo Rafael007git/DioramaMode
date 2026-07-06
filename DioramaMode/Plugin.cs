@@ -100,7 +100,7 @@ namespace DioramaMode
 
         private void DrawFileSelectionWindow(int windowID)
         {
-            // 3. Блокировка кликов сквозь окно выбора файлов
+            // Блокировка кликов сквозь окно
             if (DioramaState.FileWindowRect.Contains(Event.current.mousePosition))
             {
                 GUI.BringWindowToFront(windowID);
@@ -120,8 +120,15 @@ namespace DioramaMode
 
             GUILayout.Space(5);
 
-            // Немного расширили скроллбаунд, чтобы верстка не ломалась при появлении вертикального скролла
-            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(365), GUILayout.Height(320));
+            // === НОВЫЙ БЛОК НАСТРОЕК ЗАГРУЗКИ ===
+            GUILayout.BeginHorizontal(GUI.skin.box);
+            DioramaState.IncludeFurniture = GUILayout.Toggle(DioramaState.IncludeFurniture, " Include Furniture");
+            GUILayout.EndHorizontal();
+            // ===================================
+
+            GUILayout.Space(5);
+
+            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(365), GUILayout.Height(290)); // Немного уменьшили высоту скролла (с 320 до 290), чтобы чекбокс влез в Rect окна
 
             if (DioramaState.AvailableFiles.Count == 0)
             {
@@ -132,7 +139,6 @@ namespace DioramaMode
                 foreach (string fullPath in DioramaState.AvailableFiles)
                 {
                     string fileName = Path.GetFileName(fullPath);
-                    // Заменили небезопасный .Replace на правильное получение имени без расширения
                     string displayName = Path.GetFileNameWithoutExtension(fullPath);
 
                     GUILayout.BeginHorizontal(GUI.skin.box);
@@ -154,7 +160,9 @@ namespace DioramaMode
 
                     if (GUILayout.Button("Load Scene", GUILayout.Width(80), GUILayout.Height(25)))
                     {
-                        Log.LogWarning($"[Diorama] Запрос на загрузку файла: {fileName}");
+                        Log.LogWarning($"[Diorama] Запрос на загрузку файла: {fileName} (Furniture: {DioramaState.IncludeFurniture})");
+
+                        // Передаем значение флага в ваш метод загрузки
                         DioramaLoader.LoadSpecificScene(fullPath);
                     }
                     GUILayout.EndVertical();
@@ -165,6 +173,7 @@ namespace DioramaMode
 
             GUILayout.EndScrollView();
         }
+
 
         private void RefreshSaveFilesList()
         {
