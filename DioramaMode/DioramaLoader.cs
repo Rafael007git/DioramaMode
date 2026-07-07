@@ -178,8 +178,6 @@ namespace DioramaMode
             foreach (var cData in DioramaState.PendingCharacters)
             {
                 Vector3 originalPos = new Vector3(cData.posX, cData.posY, cData.posZ);
-
-                // ИСПРАВЛЕНО: заменено cData.rotW на cData.rotZ на третьей позиции кватерниона
                 Quaternion originalRot = new Quaternion(cData.rotX, cData.rotY, cData.rotZ, cData.rotW);
 
                 Vector3 offset = originalPos - oldCenter;
@@ -189,13 +187,37 @@ namespace DioramaMode
                 Dictionary<string, BoneSaveData> boneDict = new Dictionary<string, BoneSaveData>();
                 foreach (var bone in cData.bones)
                 {
-                    boneDict[bone.boneName] = bone;
+                    // КРИТИЧЕСКИЙ ФИКС: Поворачиваем кости скелета вместе со сценой
+                    Quaternion localBoneRot = new Quaternion(bone.localRotX, bone.localRotY, bone.localRotZ, bone.localRotW);
+
+                    // Если это корневая кость, определяющая направление тела, 
+                    // мы принудительно накладываем на неё вращение сцены newRotation
+                    if (bone.boneName == "hip" || bone.boneName == "pelvis")
+                    {
+                        localBoneRot = newRotation * localBoneRot;
+                    }
+
+                    // Перезаписываем повернутые значения обратно в Dictionary для LateUpdate-патча
+                    BoneSaveData rotatedBone = new BoneSaveData
+                    {
+                        boneName = bone.boneName,
+                        localPosX = bone.localPosX,
+                        localPosY = bone.localPosY,
+                        localPosZ = bone.localPosZ,
+                        localRotX = localBoneRot.x,
+                        localRotY = localBoneRot.y,
+                        localRotZ = localBoneRot.z,
+                        localRotW = localBoneRot.w
+                    };
+
+                    boneDict[bone.boneName] = rotatedBone;
                 }
 
                 ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, boneDict);
             }
             Plugin.Log.LogWarning($"[Diorama] Сцена успешно воссоздана на новой позиции: {newCenter}");
         }
+
 
         private static void ClearGameGizmos()
         {
