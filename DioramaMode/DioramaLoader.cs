@@ -182,45 +182,32 @@ namespace DioramaMode
 
                 Vector3 offset = originalPos - oldCenter;
                 Vector3 finalPos = newCenter + (newRotation * offset);
-
-                // Направление самого персонажа теперь идеально совпадает с поворотом сцены
                 Quaternion finalRot = newRotation * originalRot;
 
                 Dictionary<string, BoneSaveData> boneDict = new Dictionary<string, BoneSaveData>();
                 foreach (var bone in cData.bones)
                 {
-                    Quaternion localBoneRot = new Quaternion(bone.localRotX, bone.localRotY, bone.localRotZ, bone.localRotW);
-                    Vector3 localBonePos = new Vector3(bone.localPosX, bone.localPosY, bone.localPosZ);
-
-                    // Если это корневая кость таза ("hip"), мы поворачиваем её смещение (позицию) 
-                    // относительно центра персонажа, чтобы ноги и туловище не расходились
-                    if (bone.boneName == "hip")
-                    {
-                        localBonePos = newRotation * localBonePos;
-                    }
-
-                    BoneSaveData processedBone = new BoneSaveData
-                    {
-                        boneName = bone.boneName,
-                        localPosX = localBonePos.x,
-                        localPosY = localBonePos.y,
-                        localPosZ = localBonePos.z,
-                        // Возвращаем костям их родные локальные повороты из файла,
-                        // так как finalRot для самого GameObject теперь сделает всю работу!
-                        localRotX = localBoneRot.x,
-                        localRotY = localBoneRot.y,
-                        localRotZ = localBoneRot.z,
-                        localRotW = localBoneRot.w
-                    };
-
-                    boneDict[bone.boneName] = processedBone;
+                    boneDict[bone.boneName] = bone;
                 }
 
-                ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, boneDict);
+                // УНИВЕРСАЛЬНЫЙ ФИКС ДЛЯ PLAYER И ОДИНОЧНЫХ СЦЕН
+                if (cData.characterName == "Player" && DioramaController.Instance != null)
+                {
+                    // Сначала инициализируем базовый UI игры через стандартный метод
+                    ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, new Dictionary<string, BoneSaveData>());
+
+                    // Но запись позы в LateUpdate-буфер откладываем на 1 кадр, 
+                    // чтобы пробить стартовую блокировку игры
+                    DioramaController.Instance.StartCoroutine(TeleportPlayerDelayed(cData.characterName, finalPos, finalRot, boneDict));
+                }
+                else
+                {
+                    // Для обычных суккубов всё работает мгновенно, как и раньше
+                    ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, boneDict);
+                }
             }
             Plugin.Log.LogWarning($"[Diorama] Сцена успешно воссоздана на новой позиции: {newCenter}");
         }
-
 
 
         private static void ClearGameGizmos()
@@ -341,6 +328,30 @@ namespace DioramaMode
                 return result;
             }
             return 0f;
+        }
+
+        private static System.Collections.IEnumerator TeleportPlayerDelayed(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
+        {
+            // Ждем ровно 1 кадр, пока игра завершит открытие интерфейса FreePose 
+            // и принудительно выставит Player в качестве выделенного объекта
+            yield return null;
+
+            // Находим интерфейс FreePose и принудительно сбрасываем выделение 
+            // ТЕПЕРЬ, когда игра уже закончила свои дефолтные настройки
+            UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+            if (freePoseUI != null)
+            {
+                freePoseUI.selectedCharacter = null;
+                freePoseUI.ToggleSelectors();
+            }
+
+            // Теперь, когда выделение гарантированно снято, записываем координаты в буфер.
+            // В следующем же кадре LateUpdate увидит, что Player не выделен, и поставит его на место!
+            DioramaState.CharacterTargetPositions[charName] = pos;
+            DioramaState.CharacterTargetRotations[charName] = rot;
+            DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
+
+            Plugin.Log.LogInfo($"[Diorama Фикс] Отложенная инициализация для {charName} успешно выполнена.");
         }
     }
 }
