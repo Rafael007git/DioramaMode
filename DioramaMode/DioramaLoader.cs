@@ -182,41 +182,45 @@ namespace DioramaMode
 
                 Vector3 offset = originalPos - oldCenter;
                 Vector3 finalPos = newCenter + (newRotation * offset);
+
+                // Направление самого персонажа теперь идеально совпадает с поворотом сцены
                 Quaternion finalRot = newRotation * originalRot;
 
                 Dictionary<string, BoneSaveData> boneDict = new Dictionary<string, BoneSaveData>();
                 foreach (var bone in cData.bones)
                 {
-                    // КРИТИЧЕСКИЙ ФИКС: Поворачиваем кости скелета вместе со сценой
                     Quaternion localBoneRot = new Quaternion(bone.localRotX, bone.localRotY, bone.localRotZ, bone.localRotW);
+                    Vector3 localBonePos = new Vector3(bone.localPosX, bone.localPosY, bone.localPosZ);
 
-                    // Если это корневая кость, определяющая направление тела, 
-                    // мы принудительно накладываем на неё вращение сцены newRotation
-                    if (bone.boneName == "hip" || bone.boneName == "pelvis")
+                    // Если это корневая кость таза ("hip"), мы поворачиваем её смещение (позицию) 
+                    // относительно центра персонажа, чтобы ноги и туловище не расходились
+                    if (bone.boneName == "hip")
                     {
-                        localBoneRot = newRotation * localBoneRot;
+                        localBonePos = newRotation * localBonePos;
                     }
 
-                    // Перезаписываем повернутые значения обратно в Dictionary для LateUpdate-патча
-                    BoneSaveData rotatedBone = new BoneSaveData
+                    BoneSaveData processedBone = new BoneSaveData
                     {
                         boneName = bone.boneName,
-                        localPosX = bone.localPosX,
-                        localPosY = bone.localPosY,
-                        localPosZ = bone.localPosZ,
+                        localPosX = localBonePos.x,
+                        localPosY = localBonePos.y,
+                        localPosZ = localBonePos.z,
+                        // Возвращаем костям их родные локальные повороты из файла,
+                        // так как finalRot для самого GameObject теперь сделает всю работу!
                         localRotX = localBoneRot.x,
                         localRotY = localBoneRot.y,
                         localRotZ = localBoneRot.z,
                         localRotW = localBoneRot.w
                     };
 
-                    boneDict[bone.boneName] = rotatedBone;
+                    boneDict[bone.boneName] = processedBone;
                 }
 
                 ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, boneDict);
             }
             Plugin.Log.LogWarning($"[Diorama] Сцена успешно воссоздана на новой позиции: {newCenter}");
         }
+
 
 
         private static void ClearGameGizmos()
