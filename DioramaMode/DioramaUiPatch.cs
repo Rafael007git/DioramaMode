@@ -70,15 +70,20 @@ namespace DioramaMode
     [HarmonyPatch(typeof(TransformGizmo), "LateUpdate")]
     public class DioramaGizmoLateUpdatePatch
     {
-        // УСТАНАВЛИВАЕМ НАИНИЗШИЙ ПРИОРИТЕТ ДЛЯ НАШЕГО ПОСТФИКСА
-        // Это заставит Unity выполнить наш код ПОСЛЕ того, как мод Advanced Free Pose 
-        // выставил свою Т-позу. Мы перехватим управление в самый финальный миг кадра!
         [HarmonyPriority(Priority.Last)]
         [HarmonyPostfix]
         public static void Postfix()
         {
-            // Работаем только если открыто окно и у нас есть загруженные данные диорамы
             if (!DioramaState.IsFreePoseWindowOpen || DioramaState.ActiveDioramaPoses.Count == 0) return;
+
+            // 1. Находим игровой интерфейс свободных поз
+            UIFreePose freePoseUI = Object.FindObjectOfType<UIFreePose>();
+            Transform selectedCharTransform = null;
+            if (freePoseUI != null)
+            {
+                // Считываем, какого персонажа сейчас выделил игрок для редактирования
+                selectedCharTransform = freePoseUI.selectedCharacter;
+            }
 
             GameObject[] allObjects = Object.FindObjectsOfType<GameObject>();
 
@@ -88,7 +93,15 @@ namespace DioramaMode
 
                 string charName = obj.name;
 
-                // Удерживаем положение тела в пространстве комнаты диорамы
+                // === КРИТИЧЕСКИЙ ФИКС: Пропускаем удержание позы, если персонаж сейчас РЕДАКТИРУЕТСЯ ===
+                if (selectedCharTransform != null && selectedCharTransform == obj.transform)
+                {
+                    // Игрок крутит кости этого суккуба прямо сейчас! 
+                    // Не мешаем ему и пропускаем жесткое удержание позы для этого кадра.
+                    continue;
+                }
+
+                // Для всех остальных (невыделенных) персонажей продолжаем удерживать диораму
                 if (DioramaState.CharacterTargetPositions.TryGetValue(charName, out Vector3 targetPos))
                 {
                     obj.transform.position = targetPos;
@@ -98,7 +111,6 @@ namespace DioramaMode
                     obj.transform.rotation = targetRot;
                 }
 
-                // Удерживаем все 186 анатомических костей скелета из JSON
                 if (DioramaState.ActiveDioramaPoses.TryGetValue(charName, out Dictionary<string, BoneSaveData> boneDict))
                 {
                     ApplyBonesRecursivelyLate(obj.transform, boneDict);
@@ -109,7 +121,6 @@ namespace DioramaMode
         private static void ApplyBonesRecursivelyLate(Transform currentTransform, Dictionary<string, BoneSaveData> boneDict)
         {
             if (currentTransform == null) return;
-
             string name = currentTransform.name;
 
             if (boneDict.ContainsKey(name))
@@ -133,4 +144,5 @@ namespace DioramaMode
             }
         }
     }
+
 }
