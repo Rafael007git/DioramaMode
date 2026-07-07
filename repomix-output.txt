@@ -1,0 +1,2075 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+================================================================
+File Summary
+================================================================
+
+Purpose:
+--------
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+
+File Format:
+------------
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  a. A separator line (================)
+  b. The file path (File: path/to/file)
+  c. Another separator line
+  d. The full contents of the file
+  e. A blank line
+
+Usage Guidelines:
+-----------------
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+
+Notes:
+------
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+
+
+================================================================
+Directory Structure
+================================================================
+.gitattributes
+.gitignore
+.repomixignore
+DioramaMode.slnx
+DioramaMode/DioramaConstants.cs
+DioramaMode/DioramaController.cs
+DioramaMode/DioramaData.cs
+DioramaMode/DioramaLoader.cs
+DioramaMode/DioramaMode.csproj
+DioramaMode/DioramaSerializer.cs
+DioramaMode/DioramaUiPatch.cs
+DioramaMode/Plugin.cs
+DioramaMode/Properties/AssemblyInfo.cs
+repomix.config.json
+
+================================================================
+Files
+================================================================
+
+================
+File: .gitattributes
+================
+###############################################################################
+# Set default behavior to automatically normalize line endings.
+###############################################################################
+* text=auto
+
+###############################################################################
+# Set default behavior for command prompt diff.
+#
+# This is need for earlier builds of msysgit that does not have it on by
+# default for csharp files.
+# Note: This is only used by command line
+###############################################################################
+#*.cs     diff=csharp
+
+###############################################################################
+# Set the merge driver for project and solution files
+#
+# Merging from the command prompt will add diff markers to the files if there
+# are conflicts (Merging from VS is not affected by the settings below, in VS
+# the diff markers are never inserted). Diff markers may cause the following 
+# file extensions to fail to load in VS. An alternative would be to treat
+# these files as binary and thus will always conflict and require user
+# intervention with every merge. To do so, just uncomment the entries below
+###############################################################################
+#*.sln       merge=binary
+#*.csproj    merge=binary
+#*.vbproj    merge=binary
+#*.vcxproj   merge=binary
+#*.vcproj    merge=binary
+#*.dbproj    merge=binary
+#*.fsproj    merge=binary
+#*.lsproj    merge=binary
+#*.wixproj   merge=binary
+#*.modelproj merge=binary
+#*.sqlproj   merge=binary
+#*.wwaproj   merge=binary
+
+###############################################################################
+# behavior for image files
+#
+# image files are treated as binary by default.
+###############################################################################
+#*.jpg   binary
+#*.png   binary
+#*.gif   binary
+
+###############################################################################
+# diff behavior for common document formats
+# 
+# Convert binary document formats to text before diffing them. This feature
+# is only available from the command line. Turn it on by uncommenting the 
+# entries below.
+###############################################################################
+#*.doc   diff=astextplain
+#*.DOC   diff=astextplain
+#*.docx  diff=astextplain
+#*.DOCX  diff=astextplain
+#*.dot   diff=astextplain
+#*.DOT   diff=astextplain
+#*.pdf   diff=astextplain
+#*.PDF   diff=astextplain
+#*.rtf   diff=astextplain
+#*.RTF   diff=astextplain
+
+================
+File: .gitignore
+================
+## Ignore Visual Studio temporary files, build results, and
+## files generated by popular Visual Studio add-ons.
+##
+## Get latest from https://github.com/github/gitignore/blob/master/VisualStudio.gitignore
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# User-specific files (MonoDevelop/Xamarin Studio)
+*.userprefs
+
+# Mono auto generated files
+mono_crash.*
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio 2015/2017 cache/options directory
+.vs/
+# Uncomment if you have tasks that create the project's static files in wwwroot
+#wwwroot/
+
+# Visual Studio 2017 auto generated files
+Generated\ Files/
+
+# MSTest test Results
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+
+# NUnit
+*.VisualState.xml
+TestResult.xml
+nunit-*.xml
+
+# Build Results of an ATL Project
+[Dd]ebugPS/
+[Rr]eleasePS/
+dlldata.c
+
+# Benchmark Results
+BenchmarkDotNet.Artifacts/
+
+# .NET Core
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# ASP.NET Scaffolding
+ScaffoldingReadMe.txt
+
+# StyleCop
+StyleCopReport.xml
+
+# Files built by Visual Studio
+*_i.c
+*_p.c
+*_h.h
+*.ilk
+*.meta
+*.obj
+*.iobj
+*.pch
+*.pdb
+*.ipdb
+*.pgc
+*.pgd
+*.rsp
+*.sbr
+*.tlb
+*.tli
+*.tlh
+*.tmp
+*.tmp_proj
+*_wpftmp.csproj
+*.log
+*.vspscc
+*.vssscc
+.builds
+*.pidb
+*.svclog
+*.scc
+
+# Chutzpah Test files
+_Chutzpah*
+
+# Visual C++ cache files
+ipch/
+*.aps
+*.ncb
+*.opendb
+*.opensdf
+*.sdf
+*.cachefile
+*.VC.db
+*.VC.VC.opendb
+
+# Visual Studio profiler
+*.psess
+*.vsp
+*.vspx
+*.sap
+
+# Visual Studio Trace Files
+*.e2e
+
+# TFS 2012 Local Workspace
+$tf/
+
+# Guidance Automation Toolkit
+*.gpState
+
+# ReSharper is a .NET coding add-in
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+
+# TeamCity is a build add-in
+_TeamCity*
+
+# DotCover is a Code Coverage Tool
+*.dotCover
+
+# AxoCover is a Code Coverage Tool
+.axoCover/*
+!.axoCover/settings.json
+
+# Coverlet is a free, cross platform Code Coverage Tool
+coverage*.json
+coverage*.xml
+coverage*.info
+
+# Visual Studio code coverage results
+*.coverage
+*.coveragexml
+
+# NCrunch
+_NCrunch_*
+.*crunch*.local.xml
+nCrunchTemp_*
+
+# MightyMoose
+*.mm.*
+AutoTest.Net/
+
+# Web workbench (sass)
+.sass-cache/
+
+# Installshield output folder
+[Ee]xpress/
+
+# DocProject is a documentation generator add-in
+DocProject/buildhelp/
+DocProject/Help/*.HxT
+DocProject/Help/*.HxC
+DocProject/Help/*.hhc
+DocProject/Help/*.hhk
+DocProject/Help/*.hhp
+DocProject/Help/Html2
+DocProject/Help/html
+
+# Click-Once directory
+publish/
+
+# Publish Web Output
+*.[Pp]ublish.xml
+*.azurePubxml
+# Note: Comment the next line if you want to checkin your web deploy settings,
+# but database connection strings (with potential passwords) will be unencrypted
+*.pubxml
+*.publishproj
+
+# Microsoft Azure Web App publish settings. Comment the next line if you want to
+# checkin your Azure Web App publish settings, but sensitive information contained
+# in these scripts will be unencrypted
+PublishScripts/
+
+# NuGet Packages
+*.nupkg
+# NuGet Symbol Packages
+*.snupkg
+# The packages folder can be ignored because of Package Restore
+**/[Pp]ackages/*
+# except build/, which is used as an MSBuild target.
+!**/[Pp]ackages/build/
+# Uncomment if necessary however generally it will be regenerated when needed
+#!**/[Pp]ackages/repositories.config
+# NuGet v3's project.json files produces more ignorable files
+*.nuget.props
+*.nuget.targets
+
+# Microsoft Azure Build Output
+csx/
+*.build.csdef
+
+# Microsoft Azure Emulator
+ecf/
+rcf/
+
+# Windows Store app package directories and files
+AppPackages/
+BundleArtifacts/
+Package.StoreAssociation.xml
+_pkginfo.txt
+*.appx
+*.appxbundle
+*.appxupload
+
+# Visual Studio cache files
+# files ending in .cache can be ignored
+*.[Cc]ache
+# but keep track of directories ending in .cache
+!?*.[Cc]ache/
+
+# Others
+ClientBin/
+~$*
+*~
+*.dbmdl
+*.dbproj.schemaview
+*.jfm
+*.pfx
+*.publishsettings
+orleans.codegen.cs
+
+# Including strong name files can present a security risk
+# (https://github.com/github/gitignore/pull/2483#issue-259490424)
+#*.snk
+
+# Since there are multiple workflows, uncomment next line to ignore bower_components
+# (https://github.com/github/gitignore/pull/1529#issuecomment-104372622)
+#bower_components/
+
+# RIA/Silverlight projects
+Generated_Code/
+
+# Backup & report files from converting an old project file
+# to a newer Visual Studio version. Backup files are not needed,
+# because we have git ;-)
+_UpgradeReport_Files/
+Backup*/
+UpgradeLog*.XML
+UpgradeLog*.htm
+ServiceFabricBackup/
+*.rptproj.bak
+
+# SQL Server files
+*.mdf
+*.ldf
+*.ndf
+
+# Business Intelligence projects
+*.rdl.data
+*.bim.layout
+*.bim_*.settings
+*.rptproj.rsuser
+*- [Bb]ackup.rdl
+*- [Bb]ackup ([0-9]).rdl
+*- [Bb]ackup ([0-9][0-9]).rdl
+
+# Microsoft Fakes
+FakesAssemblies/
+
+# GhostDoc plugin setting file
+*.GhostDoc.xml
+
+# Node.js Tools for Visual Studio
+.ntvs_analysis.dat
+node_modules/
+
+# Visual Studio 6 build log
+*.plg
+
+# Visual Studio 6 workspace options file
+*.opt
+
+# Visual Studio 6 auto-generated workspace file (contains which files were open etc.)
+*.vbw
+
+# Visual Studio LightSwitch build output
+**/*.HTMLClient/GeneratedArtifacts
+**/*.DesktopClient/GeneratedArtifacts
+**/*.DesktopClient/ModelManifest.xml
+**/*.Server/GeneratedArtifacts
+**/*.Server/ModelManifest.xml
+_Pvt_Extensions
+
+# Paket dependency manager
+.paket/paket.exe
+paket-files/
+
+# FAKE - F# Make
+.fake/
+
+# CodeRush personal settings
+.cr/personal
+
+# Python Tools for Visual Studio (PTVS)
+__pycache__/
+*.pyc
+
+# Cake - Uncomment if you are using it
+# tools/**
+# !tools/packages.config
+
+# Tabs Studio
+*.tss
+
+# Telerik's JustMock configuration file
+*.jmconfig
+
+# BizTalk build output
+*.btp.cs
+*.btm.cs
+*.odx.cs
+*.xsd.cs
+
+# OpenCover UI analysis results
+OpenCover/
+
+# Azure Stream Analytics local run output
+ASALocalRun/
+
+# MSBuild Binary and Structured Log
+*.binlog
+
+# NVidia Nsight GPU debugger configuration file
+*.nvuser
+
+# MFractors (Xamarin productivity tool) working folder
+.mfractor/
+
+# Local History for Visual Studio
+.localhistory/
+
+# BeatPulse healthcheck temp database
+healthchecksdb
+
+# Backup folder for Package Reference Convert tool in Visual Studio 2017
+MigrationBackup/
+
+# Ionide (cross platform F# VS Code tools) working folder
+.ionide/
+
+# Fody - auto-generated XML schema
+FodyWeavers.xsd
+
+================
+File: .repomixignore
+================
+# Add patterns to ignore here, one per line
+# Example:
+# *.log
+# tmp/
+
+================
+File: DioramaMode.slnx
+================
+<Solution>
+  <Project Path="DioramaMode/DioramaMode.csproj" Id="830e1f87-a4bf-418b-afa9-e97b247c9596" />
+</Solution>
+
+================
+File: DioramaMode/DioramaConstants.cs
+================
+using System.Collections.Generic;
+
+namespace DioramaMode
+{
+    public static class DioramaConstants
+    {
+        public static readonly HashSet<string> AnatomyBoneRegistry = new HashSet<string>
+        {
+            // Корневые узлы и таз
+            "Player", "Kira", "Genesis8Female", "hip", "pelvis",
+
+            // Интимная анатомия
+            "Rectum", "Vagina", "Clitoris", "Colon",
+            "Left Small Labia 1", "Left Small Labia 2", "Left Small Labia 3", "Left Small Labia 4",
+            "Right Small Labia1", "Right Small Labia 2", "Right Small Labia 3", "Right Small Labia 4",
+            "lLabiumMajora1", "lLabiumMajora2", "rLabiumMajora1", "rLabiumMajora2",
+
+            // Позвоночник, торс и грудь
+            "abdomenLower", "abdomenUpper", "chestLower", "chestUpper", "lPectoral", "rPectoral",
+
+            // Нижние конечности (Ноги и пальцы ног)
+            "lThighBend", "rThighBend", "lThighTwist", "rThighTwist", "lShin", "rShin",
+            "lFoot", "rFoot", "lMetatarsals", "rMetatarsals", "lToe", "rToe",
+            "lBigToe", "lBigToe_2", "rBigToe", "rBigToe_2",
+            "lSmallToe1", "lSmallToe1_2", "rSmallToe1", "rSmallToe1_2",
+            "lSmallToe2", "lSmallToe2_2", "rSmallToe2", "rSmallToe2_2",
+            "lSmallToe3", "lSmallToe3_2", "rSmallToe3", "rSmallToe3_2",
+            "lSmallToe4", "lSmallToe4_2", "rSmallToe4", "rSmallToe4_2",
+
+            // Верхние конечности (Плечи, руки и запястья)
+            "lCollar", "rCollar", "lShldrBend", "rShldrBend", "lShldrTwist", "rShldrTwist",
+            "lForearmBend", "rForearmBend", "lForearmTwist", "rForearmTwist", "lHand", "rHand",
+            "lCarpal1", "lCarpal2", "lCarpal3", "lCarpal4",
+            "rCarpal1", "rCarpal2", "rCarpal3", "rCarpal4",
+
+            // Пальцы левой руки
+            "lThumb1", "lThumb2", "lThumb3", "lIndex1", "lIndex2", "lIndex3",
+            "lMid1", "lMid2", "lMid3", "lRing1", "lRing2", "lRing3", "lPinky1", "lPinky2", "lPinky3",
+
+            // Пальцы правой руки
+            "rThumb1", "rThumb2", "rThumb3", "rIndex1", "rIndex2", "rIndex3",
+            "rMid1", "rMid2", "rMid3", "rRing1", "rRing2", "rRing3", "rPinky1", "rPinky2", "rPinky3",
+
+            // Шея, голова и мимика лица
+            "neckLower", "neckUpper", "head", "lowerJaw", "upperTeeth", "lowerTeeth",
+            "lEar", "rEar", "lEye", "rEye", "Nose", "MidNoseBridge", "CenterBrow",
+            "upperFaceRig", "lowerFaceRig", "rJawClench", "lJawClench", "BelowJaw", "Chin",
+            "rCheekUpper", "lCheekUpper", "rCheekLower", "lCheekLower",
+            "rSquintOuter", "rSquintInner", "lSquintOuter", "lSquintInner",
+            "rLipUpperOuter", "rLipUpperInner", "lLipUpperInner", "lLipUpperOuter", "LipUpperMiddle",
+            "rLipLowerOuter", "rLipLowerInner", "LipLowerMiddle", "lLipLowerInner", "lLipLowerOuter",
+            "rLipCorner", "lLipCorner", "LipBelow",
+            "rNasolabialMiddle", "lNasolabialMiddle", "rNasolabialUpper", "lNasolabialUpper",
+            "rNasolabialLower", "lNasolabialLower", "rLipNasolabialCrease", "lLipNasolabialCrease",
+            "rLipBelowNose", "lLipBelowNose", "rNostril", "lNostril",
+            "lBrowOuter", "lBrowMid", "lBrowInner", "rBrowOuter", "rBrowMid", "rBrowInner",
+            "lEyelidLowerInner", "lEyelidLower", "lEyelidLowerOuter", "lEyelidOuter",
+            "lEyelidUpperOuter", "lEyelidUpper", "lEyelidUpperInner", "lEyelidInner",
+            "rEyelidLowerInner", "rEyelidLower", "rEyelidLowerOuter", "rEyelidOuter",
+            "rEyelidUpperOuter", "rEyelidUpper", "rEyelidUpperInner", "rEyelidInner",
+
+            // Язык
+            "tongue01", "tongue02", "tongue03", "tongue04"
+        };
+    }
+}
+
+================
+File: DioramaMode/DioramaController.cs
+================
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DioramaMode
+{
+    public class DioramaController : MonoBehaviour
+    {
+        public static DioramaController Instance { get; private set; }
+
+        private bool isPlacementMode = false;
+        private float circleRadius = 3.0f;
+        private LineRenderer circleRenderer;
+        private Vector3 currentCenterPoint;
+
+        private GameObject previewRootObj;
+        private float currentPreviewRotation = 0f;
+        private Vector3 oldSceneCenter = Vector3.zero;
+        private List<FurnitureSaveData> pendingFurnitureData; // Буфер для хранения данных до клика
+        private List<CharacterSaveData> pendingCharacterData;
+
+        private void Awake()
+        {
+            Instance = this;
+            SetupLineRenderer();
+        }
+
+        private void SetupLineRenderer()
+        {
+            GameObject lineObj = new GameObject("Diorama_Circle_Renderer");
+            lineObj.transform.SetParent(this.transform);
+            circleRenderer = lineObj.AddComponent<LineRenderer>();
+
+            circleRenderer.startWidth = 0.08f;
+            circleRenderer.endWidth = 0.08f;
+            circleRenderer.positionCount = 0;
+            circleRenderer.useWorldSpace = true;
+
+            Shader unlitShader = Shader.Find("Unlit/Color");
+            if (unlitShader == null) unlitShader = Shader.Find("Sprites/Default");
+
+            if (unlitShader != null)
+            {
+                Material lineMaterial = new Material(unlitShader);
+                lineMaterial.color = new Color(0f, 1f, 0f, 0.8f); // Яркий зеленый
+                circleRenderer.material = lineMaterial;
+            }
+            circleRenderer.sortingOrder = 999;
+        }
+
+        public void StartSceneSaveMode()
+        {
+            isPlacementMode = true;
+            circleRadius = 3.0f;
+            Plugin.Log.LogInfo("[Diorama] Режим выбора области активирован. Двигайте мышь. Колесико — радиус, ПКМ — отмена.");
+        }
+
+        private void Update()
+        {
+            // === РЕЖИМ 1: СОХРАНЕНИЕ СЦЕНЫ (Ваш оригинальный код) ===
+            if (isPlacementMode)
+            {
+                if (Input.GetMouseButtonDown(1)) // Правый клик — отмена сохранения
+                {
+                    CancelPlacementMode();
+                    return;
+                }
+
+                float scroll = Input.GetAxis("Mouse ScrollWheel");
+                if (Mathf.Abs(scroll) > 0.001f)
+                {
+                    circleRadius = Mathf.Clamp(circleRadius + (scroll * 0.2f), 0.2f, 15f);
+                    Plugin.Log.LogInfo($"[Diorama] Радиус круга изменен на: {circleRadius:F1} м.");
+                }
+
+                if (Camera.main != null)
+                {
+                    Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+                    float playerHeight = 0f;
+                    if (Player.code != null)
+                    {
+                        playerHeight = Player.code.transform.position.y;
+                    }
+
+                    Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, playerHeight, 0f));
+
+                    float enter;
+                    if (groundPlane.Raycast(ray, out enter))
+                    {
+                        currentCenterPoint = ray.GetPoint(enter);
+                        DrawCircle(currentCenterPoint, circleRadius);
+
+                        if (Input.GetMouseButtonDown(0)) // Левый клик — запуск сканирования
+                        {
+                            ExecuteDioramaCapture();
+                        }
+                    }
+                }
+                return; // Если активен режим сохранения, дальше код не идет
+            }
+
+            // === РЕЖИМ 2: СВОБОДНАЯ ЗАГРУЗКА (Новый код размещения превью) ===
+            if (DioramaState.IsPlacingPreview && previewRootObj != null)
+            {
+                // 1. Движение за курсором мыши по коллайдерам пола
+                Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+                if (Physics.Raycast(ray, out RaycastHit hit, 150f))
+                {
+                    previewRootObj.transform.position = hit.point;
+                }
+                else
+                {
+                    float playerHeight = (Player.code != null) ? Player.code.transform.position.y : 0f;
+                    Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, playerHeight, 0f));
+                    if (groundPlane.Raycast(ray, out float enter))
+                    {
+                        previewRootObj.transform.position = ray.GetPoint(enter);
+                    }
+                }
+
+                // 2. ВРАЩЕНИЕ СЦЕНЫ НА КОЛЕСИКО МЫШИ (Обновленный блок)
+                float scroll = Input.GetAxis("Mouse ScrollWheel");
+                if (Mathf.Abs(scroll) > 0.001f)
+                {
+                    // Умножаем на 500f или 1000f, чтобы крутилось ощутимо и быстро, а не по одному градусу
+                    currentPreviewRotation += scroll * 500f * Time.deltaTime;
+                }
+
+                previewRootObj.transform.rotation = Quaternion.Euler(0f, currentPreviewRotation, 0f);
+
+                // 3. ЛЕВЫЙ КЛИК — Подтверждение установки и реальный спавн
+                if (Input.GetMouseButtonDown(0))
+                {
+                    ConfirmPlacement();
+                }
+
+                // 4. ПРАВЫЙ КЛИК или ESCAPE — Отмена режима размещения
+                if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape))
+                {
+                    CancelPlacement();
+                }
+            }
+        }
+
+
+        private void DrawCircle(Vector3 center, float radius)
+        {
+            int segments = 64;
+            circleRenderer.positionCount = segments + 1;
+
+            for (int i = 0; i <= segments; i++)
+            {
+                float angle = ((float)i / segments) * Mathf.PI * 2f;
+                float x = Mathf.Sin(angle) * radius;
+                float z = Mathf.Cos(angle) * radius;
+                circleRenderer.SetPosition(i, new Vector3(center.x + x, center.y + 0.15f, center.z + z));
+            }
+        }
+
+        private void ExecuteDioramaCapture()
+        {
+            isPlacementMode = false;
+            circleRenderer.positionCount = 0;
+            DioramaSerializer.CaptureAndSaveScene(currentCenterPoint, circleRadius);
+        }
+
+        private void CancelPlacementMode()
+        {
+            isPlacementMode = false;
+            circleRenderer.positionCount = 0;
+            Plugin.Log.LogInfo("[Diorama] Выбор области отменен игроком.");
+        }
+
+        public void SetupPlacementPreview()
+        {
+            DioramaState.IsPlacingPreview = true;
+            DioramaState.IsFreePoseWindowOpen = false; // Прячем UI мода, чтобы не мешал
+            currentPreviewRotation = 0f;
+
+            // 1. Вычисляем "старый центр" сохраненной сцены по мировым координатам из файла
+            if (DioramaState.PendingFurnitures.Count > 0)
+            {
+                var firstF = DioramaState.PendingFurnitures[0];
+                oldSceneCenter = new Vector3(firstF.posX, firstF.posY, firstF.posZ);
+            }
+            else if (DioramaState.PendingCharacters.Count > 0)
+            {
+                var firstC = DioramaState.PendingCharacters[0];
+                oldSceneCenter = new Vector3(firstC.posX, firstC.posY, firstC.posZ);
+            }
+            else
+            {
+                oldSceneCenter = Vector3.zero; // Если файл пустой
+            }
+
+            // 2. Создаем пустой корневой объект-пустышку для призраков
+            previewRootObj = new GameObject("Diorama_Placement_Preview");
+
+            // 3. Создаем визуальный 3D-круг на земле (Цилиндр, сжатый в блин) [3]
+            GameObject visualCircle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            visualCircle.transform.SetParent(previewRootObj.transform);
+            visualCircle.transform.localPosition = new Vector3(0, 0.02f, 0); // Чуть выше пола против мерцания textures
+            visualCircle.transform.localScale = new Vector3(10f, 0.001f, 10f); // Диаметр 10 метров (радиус 5)
+
+            if (visualCircle.GetComponent<Collider>() != null)
+                visualCircle.GetComponent<Collider>().enabled = false; // Отключаем физику [3]
+
+            Renderer circleRenderer = visualCircle.GetComponent<Renderer>();
+            if (circleRenderer != null)
+            {
+                circleRenderer.material = new Material(Shader.Find("Sprites/Default"));
+                circleRenderer.material.color = new Color(0f, 1f, 0f, 0.25f); // Полупрозрачный зеленый [3]
+            }
+
+            // 4. Спавним призраков мебели вокруг этого центра [3]
+            if (DioramaState.IncludeFurniture)
+            {
+                foreach (var fData in DioramaState.PendingFurnitures)
+                {
+                    if (RM.code != null && RM.code.allBuildings != null)
+                    {
+                        Transform prefab = RM.code.allBuildings.GetItemWithName(fData.assetName);
+                        if (prefab != null)
+                        {
+                            Transform ghost = UnityEngine.Object.Instantiate<Transform>(prefab, previewRootObj.transform);
+                            ghost.name = fData.assetName + "_Ghost";
+
+                            // Вычисляем смещение объекта относительно старого центра диорамы
+                            Vector3 originalPos = new Vector3(fData.posX, fData.posY, fData.posZ);
+                            Vector3 offset = originalPos - oldSceneCenter;
+
+                            ghost.localPosition = offset;
+                            ghost.localRotation = new Quaternion(fData.rotX, fData.rotY, fData.rotZ, fData.rotW);
+
+                            // Важно: глушим все коллайдеры превью мебели, чтобы Raycast в них не врезался! [3]
+                            foreach (var col in ghost.GetComponentsInChildren<Collider>())
+                            {
+                                col.enabled = false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private void ConfirmPlacement()
+        {
+            DioramaState.IsPlacingPreview = false;
+            DioramaState.IsFreePoseWindowOpen = true; // Возвращаем UI мода обратно
+
+            Vector3 newCenter = previewRootObj.transform.position;
+            Quaternion newRotation = previewRootObj.transform.rotation;
+
+            // Удаляем временный корневой объект вместе со всеми призраками внутри него
+            Destroy(previewRootObj);
+
+            // Запускаем метод DioramaLoader со смещением координат
+            DioramaLoader.SpawnSceneWithOffset(oldSceneCenter, newCenter, newRotation);
+        }
+
+        private void CancelPlacement()
+        {
+            DioramaState.IsPlacingPreview = false;
+            DioramaState.IsFreePoseWindowOpen = true; // Возвращаем UI
+
+            if (previewRootObj != null) Destroy(previewRootObj);
+            Plugin.Log.LogInfo("[Diorama] Свободное размещение отменено игроком.");
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+        private void OnDisable()
+        {
+            isPlacementMode = false;
+            if (circleRenderer != null) circleRenderer.positionCount = 0;
+        }
+    }
+}
+
+================
+File: DioramaMode/DioramaData.cs
+================
+using System;
+using System.Collections.Generic;
+
+namespace DioramaMode
+{
+    [Serializable]
+    public class DioramaSceneData
+    {
+        public string sceneName;
+        public string saveTime;
+        public List<FurnitureSaveData> furnitures = new List<FurnitureSaveData>();
+        public List<CharacterSaveData> characters = new List<CharacterSaveData>();
+    }
+
+    [Serializable]
+    public class FurnitureSaveData
+    {
+        public string assetName;
+        public float posX, posY, posZ;
+        public float rotX, rotY, rotZ, rotW;
+    }
+
+    [Serializable]
+    public class BoneSaveData
+    {
+        public string boneName;
+        public float localPosX, localPosY, localPosZ;
+        public float localRotX, localRotY, localRotZ, localRotW;
+    }
+
+    [Serializable]
+    public class CharacterSaveData
+    {
+        public string characterName;
+        public float posX, posY, posZ;
+        public float rotX, rotY, rotZ, rotW;
+        public List<BoneSaveData> bones = new List<BoneSaveData>();
+    }
+}
+
+================
+File: DioramaMode/DioramaLoader.cs
+================
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+using HarmonyLib;
+
+namespace DioramaMode
+{
+    public class DioramaLoader
+    {
+        // 1. ОСТАВИЛИ ДЛЯ СОВМЕСТИМОСТИ (Если где-то вызывается старый метод)
+        public static void LoadSpecificScene(string filePath)
+        {
+            ParseJsonFile(filePath);
+            SpawnSceneInstantly();
+        }
+
+        // 2. ЧИСТЫЙ ПАРСЕР JSON: Только собирает данные из файла в буферы памяти DioramaState
+        public static void ParseJsonFile(string filePath)
+        {
+            Plugin.Log.LogWarning($"[Diorama] Разбор JSON файла: {Path.GetFileName(filePath)}");
+
+            DioramaState.PendingFurnitures.Clear();
+            DioramaState.PendingCharacters.Clear();
+
+            if (!File.Exists(filePath))
+            {
+                Plugin.Log.LogError($"[Diorama] Ошибка: Файл не найден! {filePath}");
+                return;
+            }
+
+            try
+            {
+                string[] lines = File.ReadAllLines(filePath);
+
+                CharacterSaveData currentChar = null;
+
+                string fName = "";
+                float fx = 0, fy = 0, fz = 0;
+                float frx = 0, fry = 0, frz = 0, frw = 1;
+
+                string boneName = "";
+                float lx = 0, ly = 0, lz = 0;
+                float rx = 0, ry = 0, rz = 0, rw = 1;
+
+                bool insideFurnitureBlock = false;
+
+                foreach (string rawLine in lines)
+                {
+                    string line = rawLine.Trim();
+                    if (string.IsNullOrEmpty(line)) continue;
+
+                    if (line.Contains("\"furnitures\":")) { insideFurnitureBlock = true; continue; }
+                    if (line.Contains("\"characters\":")) { insideFurnitureBlock = false; continue; }
+
+                    // Парсинг мебели
+                    if (insideFurnitureBlock)
+                    {
+                        if (line.Contains("\"assetName\":")) fName = ExtractString(line);
+                        else if (line.Contains("\"posX\":")) fx = ExtractFloat(line);
+                        else if (line.Contains("\"posY\":")) fy = ExtractFloat(line);
+                        else if (line.Contains("\"posZ\":")) fz = ExtractFloat(line);
+                        else if (line.Contains("\"rotX\":")) frx = ExtractFloat(line);
+                        else if (line.Contains("\"rotY\":")) fry = ExtractFloat(line);
+                        else if (line.Contains("\"rotZ\":")) frz = ExtractFloat(line);
+                        else if (line.Contains("\"rotW\":"))
+                        {
+                            frw = ExtractFloat(line);
+                            if (!string.IsNullOrEmpty(fName))
+                            {
+                                DioramaState.PendingFurnitures.Add(new FurnitureSaveData
+                                {
+                                    assetName = fName,
+                                    posX = fx,
+                                    posY = fy,
+                                    posZ = fz,
+                                    rotX = frx,
+                                    rotY = fry,
+                                    rotZ = frz,
+                                    rotW = frw
+                                });
+                            }
+                        }
+                        continue;
+                    }
+
+                    // Парсинг персонажей и их костей
+                    if (!insideFurnitureBlock)
+                    {
+                        if (line.Contains("\"characterName\":"))
+                        {
+                            if (currentChar != null) DioramaState.PendingCharacters.Add(currentChar);
+
+                            currentChar = new CharacterSaveData();
+                            currentChar.characterName = ExtractString(line);
+                        }
+                        else if (line.Contains("\"posX\":") && !line.Contains("localPos")) { if (currentChar != null) currentChar.posX = ExtractFloat(line); }
+                        else if (line.Contains("\"posY\":") && !line.Contains("localPos")) { if (currentChar != null) currentChar.posY = ExtractFloat(line); }
+                        else if (line.Contains("\"posZ\":") && !line.Contains("localPos")) { if (currentChar != null) currentChar.posZ = ExtractFloat(line); }
+                        else if (line.Contains("\"rotX\":") && !line.Contains("localRot")) { if (currentChar != null) currentChar.rotX = ExtractFloat(line); }
+                        else if (line.Contains("\"rotY\":") && !line.Contains("localRot")) { if (currentChar != null) currentChar.rotY = ExtractFloat(line); }
+                        else if (line.Contains("\"rotZ\":") && !line.Contains("localRot")) { if (currentChar != null) currentChar.rotZ = ExtractFloat(line); }
+                        else if (line.Contains("\"rotW\":") && !line.Contains("localRot")) { if (currentChar != null) currentChar.rotW = ExtractFloat(line); }
+
+                        else if (line.Contains("\"boneName\":"))
+                        {
+                            boneName = ExtractString(line);
+                        }
+                        else if (line.Contains("\"localPosX\":")) lx = ExtractFloat(line);
+                        else if (line.Contains("\"localPosY\":")) ly = ExtractFloat(line);
+                        else if (line.Contains("\"localPosZ\":")) lz = ExtractFloat(line);
+                        else if (line.Contains("\"localRotX\":")) rx = ExtractFloat(line);
+                        else if (line.Contains("\"localRotY\":")) ry = ExtractFloat(line);
+                        else if (line.Contains("\"localRotZ\":")) rz = ExtractFloat(line);
+                        else if (line.Contains("\"localRotW\":"))
+                        {
+                            rw = ExtractFloat(line);
+                            if (!string.IsNullOrEmpty(boneName) && currentChar != null)
+                            {
+                                currentChar.bones.Add(new BoneSaveData
+                                {
+                                    boneName = boneName,
+                                    localPosX = lx,
+                                    localPosY = ly,
+                                    localPosZ = lz,
+                                    localRotX = rx,
+                                    localRotY = ry,
+                                    localRotZ = rz,
+                                    localRotW = rw
+                                });
+                            }
+                        }
+                    }
+                }
+
+                if (currentChar != null) DioramaState.PendingCharacters.Add(currentChar);
+                Plugin.Log.LogInfo($"[Diorama Парсер] Успешно прочитано объектов мебели: {DioramaState.PendingFurnitures.Count}, персонажей: {DioramaState.PendingCharacters.Count}");
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogError($"[Diorama Parser Error] {ex.Message}");
+            }
+        }
+
+        // 3. ОБЫЧНЫЙ СПАВН: Срабатывает сразу, если Free Placement выключен
+        public static void SpawnSceneInstantly()
+        {
+            ClearGameGizmos();
+
+            // Расставляем мебель по старым координатам
+            ApplyFurnitureDiorama(DioramaState.PendingFurnitures);
+
+            // Инжектируем позы персонажей по старым координатам
+            foreach (var cData in DioramaState.PendingCharacters)
+            {
+                // Пересобираем Dictionary под ваш метод ApplyCharacterDiorama из списка костей
+                Dictionary<string, BoneSaveData> boneDict = new Dictionary<string, BoneSaveData>();
+                foreach (var bone in cData.bones)
+                {
+                    boneDict[bone.boneName] = bone;
+                }
+
+                Vector3 targetPos = new Vector3(cData.posX, cData.posY, cData.posZ);
+                Quaternion targetRot = new Quaternion(cData.rotX, cData.rotY, cData.rotZ, cData.rotW);
+
+                ApplyCharacterDiorama(cData.characterName, targetPos, targetRot, boneDict);
+            }
+
+            Plugin.Log.LogWarning("[Diorama] Загрузка диорамы полностью завершена!");
+        }
+
+        // 4. СВОБОДНЫЙ СПАВН: Вызывается кликом мышки, пересчитывает мировые координаты со смещением
+        public static void SpawnSceneWithOffset(Vector3 oldCenter, Vector3 newCenter, Quaternion newRotation)
+        {
+            ClearGameGizmos();
+
+            // А. СМЕЩЕНИЕ КООРДИНАТ МЕБЕЛИ
+            List<FurnitureSaveData> shiftedFurnitures = new List<FurnitureSaveData>();
+            foreach (var fData in DioramaState.PendingFurnitures)
+            {
+                Vector3 originalPos = new Vector3(fData.posX, fData.posY, fData.posZ);
+                Quaternion originalRot = new Quaternion(fData.rotX, fData.rotY, fData.rotZ, fData.rotW);
+
+                // Математика переноса мировых координат:
+                Vector3 offset = originalPos - oldCenter;
+                Vector3 finalPos = newCenter + (newRotation * offset);
+                Quaternion finalRot = newRotation * originalRot;
+
+                shiftedFurnitures.Add(new FurnitureSaveData
+                {
+                    assetName = fData.assetName,
+                    posX = finalPos.x,
+                    posY = finalPos.y,
+                    posZ = finalPos.z,
+                    rotX = finalRot.x,
+                    rotY = finalRot.y,
+                    rotZ = finalRot.z,
+                    rotW = finalRot.w
+                });
+            }
+
+            // Вызываем вашу оригинальную расстановку мебели уже на новом месте
+            ApplyFurnitureDiorama(shiftedFurnitures);
+
+            // Б. СМЕЩЕНИЕ КООРДИНАТ И ИНЪЕКЦИЯ ПОЗ ПЕРСОНАЖЕЙ
+            foreach (var cData in DioramaState.PendingCharacters)
+            {
+                Vector3 originalPos = new Vector3(cData.posX, cData.posY, cData.posZ);
+                Quaternion originalRot = new Quaternion(cData.rotX, cData.rotY, cData.rotZ, cData.rotW);
+
+                // Пересчитываем позицию и ротацию базового рута персонажа за мышкой
+                Vector3 offset = originalPos - oldCenter;
+                Vector3 finalPos = newCenter + (newRotation * offset);
+                Quaternion finalRot = newRotation * originalRot;
+
+                // Пересобираем Dictionary костей скелета персонажа
+                Dictionary<string, BoneSaveData> boneDict = new Dictionary<string, BoneSaveData>();
+                foreach (var bone in cData.bones)
+                {
+                    boneDict[bone.boneName] = bone;
+                }
+
+                // Инжектируем позу персонажа на новые рассчитанные координаты
+                ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, boneDict);
+            }
+
+            Plugin.Log.LogWarning($"[Diorama] Сцена успешно воссоздана на новой позиции: {newCenter}");
+        }
+
+
+        private static void ClearGameGizmos()
+        {
+            try
+            {
+                var gizmoManagerType = AccessTools.TypeByName("TransformGizmo");
+                var gizmoInstanceField = AccessTools.Field(gizmoManagerType, "transformGizmo_");
+                var gizmoInstance = gizmoInstanceField?.GetValue(null);
+                if (gizmoInstance != null)
+                {
+                    AccessTools.Method(gizmoManagerType, "ClearGroup")?.Invoke(gizmoInstance, null);
+                }
+            }
+            catch { }
+        }
+
+        // Родной оригинальный метод инъекции позы
+        private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
+        {
+            Plugin.Log.LogWarning($"[Diorama] Автоматическая инъекция позы для {charName}... (Костей: {boneDict.Count})");
+
+            UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+            if (freePoseUI != null)
+            {
+                Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
+
+                GameObject targetObj = GameObject.Find(charName);
+                if (targetObj != null)
+                {
+                    freePoseUI.selectedCharacter = targetObj.transform;
+                }
+
+                freePoseUI.LetRuntimeTransformRun();
+                freePoseUI.ToggleSelectors();
+            }
+
+            DioramaState.CharacterTargetPositions[charName] = pos;
+            DioramaState.CharacterTargetRotations[charName] = rot;
+            DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
+
+            Plugin.Log.LogInfo($"[Diorama] Персонаж {charName} успешно переведен в режим диорамы!");
+        }
+
+        // Родной оригинальный метод расстановки мебели
+        private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
+        {
+            if (!DioramaState.IncludeFurniture || furnituresList.Count == 0) return;
+
+            Plugin.Log.LogWarning($"[Diorama] Расстановка предметов обстановки. Всего в списке: {furnituresList.Count}");
+
+            HashSet<string> sceneRegistry = new HashSet<string>();
+
+            if (Global.code != null && Global.code.furnituresFolder != null)
+            {
+                for (int i = 0; i < Global.code.furnituresFolder.childCount; i++)
+                {
+                    Transform child = Global.code.furnituresFolder.GetChild(i);
+                    if (child == null) continue;
+
+                    float px = Mathf.Round(child.position.x * 10f) / 10f;
+                    float py = Mathf.Round(child.position.y * 10f) / 10f;
+                    float pz = Mathf.Round(child.position.z * 10f) / 10f;
+                    float rx = Mathf.Round(child.eulerAngles.x);
+                    float ry = Mathf.Round(child.eulerAngles.y);
+                    float rz = Mathf.Round(child.eulerAngles.z);
+
+                    string key = $"{child.gameObject.name}@{px}_{py}_{pz}_rot_{rx}_{ry}_{rz}";
+                    if (!sceneRegistry.Contains(key)) sceneRegistry.Add(key);
+                }
+            }
+
+            foreach (FurnitureSaveData fData in furnituresList)
+            {
+                Vector3 targetPos = new Vector3(fData.posX, fData.posY, fData.posZ);
+                Quaternion targetRot = new Quaternion(fData.rotX, fData.rotY, fData.rotZ, fData.rotW);
+                Vector3 targetAngles = targetRot.eulerAngles;
+
+                float fX = Mathf.Round(fData.posX * 10f) / 10f;
+                float fY = Mathf.Round(fData.posY * 10f) / 10f;
+                float fZ = Mathf.Round(fData.posZ * 10f) / 10f;
+                float rX = Mathf.Round(targetAngles.x);
+                float rY = Mathf.Round(targetAngles.y);
+                float rZ = Mathf.Round(targetAngles.z);
+
+                string key1 = $"{fData.assetName}@{fX}_{fY}_{fZ}_rot_{rX}_{rY}_{rZ}";
+                string key2 = $"{fData.assetName}(Clone)@{fX}_{fY}_{fZ}_rot_{rX}_{rY}_{rZ}";
+
+                if (sceneRegistry.Contains(key1) || sceneRegistry.Contains(key2))
+                {
+                    Plugin.Log.LogInfo($"[Diorama] Предмет '{fData.assetName}' уже существует. Пропуск.");
+                    continue;
+                }
+
+                if (RM.code != null && RM.code.allBuildings != null)
+                {
+                    Transform prefab = RM.code.allBuildings.GetItemWithName(fData.assetName);
+                    if (prefab != null)
+                    {
+                        Transform newFurniture = UnityEngine.Object.Instantiate<Transform>(prefab, targetPos, targetRot);
+                        newFurniture.name = fData.assetName;
+
+                        if (Global.code != null && Global.code.furnituresFolder != null)
+                        {
+                            newFurniture.SetParent(Global.code.furnituresFolder);
+                        }
+
+                        if (Global.code != null && Global.code.allBuildings != null)
+                        {
+                            Global.code.allBuildings.AddItemDifferentObject(newFurniture);
+                        }
+
+                        Plugin.Log.LogWarning($"[Diorama] Воссоздан декор/мебель: {fData.assetName}");
+                    }
+                }
+            }
+        }
+
+        // Оригинальные текстовые экстракторы строк и чисел
+        private static string ExtractString(string line)
+        {
+            int colonIndex = line.IndexOf(':');
+            if (colonIndex == -1) return "";
+
+            int firstQuote = line.IndexOf('"', colonIndex);
+            if (firstQuote == -1) return "";
+
+            int secondQuote = line.IndexOf('"', firstQuote + 1);
+            if (secondQuote == -1) return "";
+
+            return line.Substring(firstQuote + 1, secondQuote - firstQuote - 1).Trim();
+        }
+
+        private static float ExtractFloat(string line)
+        {
+            int colonIndex = line.IndexOf(':');
+            if (colonIndex == -1) return 0f;
+
+            string valStr = line.Substring(colonIndex + 1).Replace(",", "").Replace("\"", "").Trim();
+
+            float result;
+            if (float.TryParse(valStr, NumberStyles.Float, CultureInfo.InvariantCulture, out result))
+            {
+                return result;
+            }
+            return 0f;
+        }
+    }
+}
+
+================
+File: DioramaMode/DioramaMode.csproj
+================
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{830E1F87-A4BF-418B-AFA9-E97B247C9596}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>DioramaMode</RootNamespace>
+    <AssemblyName>DioramaMode</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\BepInEx\core\0Harmony.dll</HintPath>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\Assembly-CSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="BepInEx">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\BepInEx\core\BepInEx.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Xml" />
+    <Reference Include="UnityEngine">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.AnimationModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.ImageConversionModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.IMGUIModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.InputLegacyModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.JSONSerializeModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.PhysicsModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.UI.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="DioramaConstants.cs" />
+    <Compile Include="DioramaController.cs" />
+    <Compile Include="DioramaData.cs" />
+    <Compile Include="DioramaLoader.cs" />
+    <Compile Include="DioramaSerializer.cs" />
+    <Compile Include="DioramaUiPatch.cs" />
+    <Compile Include="Plugin.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>
+
+================
+File: DioramaMode/DioramaSerializer.cs
+================
+using System;
+using System.IO;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DioramaMode
+{
+    public class DioramaSerializer
+    {
+        public static void CaptureAndSaveScene(Vector3 centerPoint, float radius)
+        {
+            Plugin.Log.LogWarning($"[Diorama] Начало сканирования области. Центр: {centerPoint}, Радиус: {radius} м.");
+
+            DioramaSceneData sceneData = new DioramaSceneData();
+            sceneData.sceneName = $"Diorama_{DateTime.Now:yyyyMMdd_HHmmss}";
+            sceneData.saveTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+
+            GameObject[] allObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
+
+            foreach (GameObject obj in allObjects)
+            {
+                if (obj == null) continue;
+
+                float distance = Vector3.Distance(centerPoint, obj.transform.position);
+                if (distance > radius) continue;
+
+                // Сбор мебели и декора из официальной папки игры
+                bool isPlayerPlacedItem = (Global.code != null && Global.code.furnituresFolder != null) &&
+                                          (obj.transform.parent == Global.code.furnituresFolder);
+
+                if (isPlayerPlacedItem && obj.name != "All")
+                {
+                    sceneData.furnitures.Add(new FurnitureSaveData
+                    {
+                        assetName = obj.name,
+                        posX = obj.transform.position.x,
+                        posY = obj.transform.position.y,
+                        posZ = obj.transform.position.z,
+                        rotX = obj.transform.rotation.x,
+                        rotY = obj.transform.rotation.y,
+                        rotZ = obj.transform.rotation.z,
+                        rotW = obj.transform.rotation.w
+                    });
+                    Plugin.Log.LogInfo($"[Diorama] В диораму добавлен предмет: {obj.name}");
+                }
+
+                // === АКТУАЛЬНЫЙ СБОР ПЕРСОНАЖЕЙ ===
+                if (obj.GetComponent<CharacterCustomization>() != null)
+                {
+                    CharacterSaveData cData = new CharacterSaveData
+                    {
+                        characterName = obj.name,
+                        posX = obj.transform.position.x,
+                        posY = obj.transform.position.y,
+                        posZ = obj.transform.position.z,
+                        rotX = obj.transform.rotation.x,
+                        rotY = obj.transform.rotation.y,
+                        rotZ = obj.transform.rotation.z,
+                        rotW = obj.transform.rotation.w
+                    };
+
+                    // Создаем временный щит уникальности для текущего суккуба
+                    HashSet<string> addedBonesShield = new HashSet<string>();
+
+                    // Запускаем рекурсивный анатомический обход
+                    GetBonesRecursively(obj.transform, cData.bones, addedBonesShield);
+
+                    sceneData.characters.Add(cData);
+                    Plugin.Log.LogWarning($"[Diorama] Записан персонаж: {obj.name} (Чистых биологических костей: {cData.bones.Count})");
+                }
+            }
+
+            // Запись JSON на диск
+            try
+            {
+                // Использование глобального безопасного пути
+                string directoryPath = Plugin.SavesDirectory;
+
+                string filePath = Path.Combine(directoryPath, $"{sceneData.sceneName}.json");
+                System.Text.StringBuilder sb = new System.Text.StringBuilder();
+                sb.AppendLine("{");
+                sb.AppendLine($"  \"sceneName\": \"{sceneData.sceneName}\",");
+                sb.AppendLine($"  \"saveTime\": \"{sceneData.saveTime}\",");
+
+                sb.AppendLine("  \"furnitures\": [");
+                for (int i = 0; i < sceneData.furnitures.Count; i++)
+                {
+                    var f = sceneData.furnitures[i];
+                    sb.AppendLine("    {");
+                    sb.AppendLine($"      \"assetName\": \"{f.assetName}\",");
+                    sb.AppendLine($"      \"posX\": {f.posX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"posY\": {f.posY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"posZ\": {f.posZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotX\": {f.rotX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotY\": {f.rotY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotZ\": {f.rotZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotW\": {f.rotW.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+                    sb.Append("    }" + (i < sceneData.furnitures.Count - 1 ? "," : "") + "\r\n");
+                }
+                sb.AppendLine("  ],");
+
+                sb.AppendLine("  \"characters\": [");
+                for (int i = 0; i < sceneData.characters.Count; i++)
+                {
+                    var c = sceneData.characters[i];
+                    sb.AppendLine("    {");
+                    sb.AppendLine($"      \"characterName\": \"{c.characterName}\",");
+                    sb.AppendLine($"      \"posX\": {c.posX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"posY\": {c.posY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"posZ\": {c.posZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotX\": {c.rotX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotY\": {c.rotY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotZ\": {c.rotZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine($"      \"rotW\": {c.rotW.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                    sb.AppendLine("      \"bones\": [");
+                    for (int j = 0; j < c.bones.Count; j++)
+                    {
+                        var b = c.bones[j];
+                        sb.AppendLine("        {");
+                        sb.AppendLine($"          \"boneName\": \"{b.boneName}\",");
+                        sb.AppendLine($"          \"localPosX\": {b.localPosX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localPosY\": {b.localPosY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localPosZ\": {b.localPosZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localRotX\": {b.localRotX.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localRotY\": {b.localRotY.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localRotZ\": {b.localRotZ.ToString(System.Globalization.CultureInfo.InvariantCulture)},");
+                        sb.AppendLine($"          \"localRotW\": {b.localRotW.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+                        sb.Append("        }" + (j < c.bones.Count - 1 ? "," : "") + "\r\n");
+                    }
+                    sb.AppendLine("      ]");
+                    sb.Append("    }" + (i < sceneData.characters.Count - 1 ? "," : "") + "\r\n");
+                }
+                sb.AppendLine("  ]");
+                sb.AppendLine("}");
+
+                File.WriteAllText(filePath, sb.ToString());
+                Plugin.Log.LogWarning($"[Diorama] Диорама успешно сохранена в JSON: {filePath}");
+
+                // === СОЗДАНИЕ ПРЕВЬЮ-СКРИНШОТА ИГРЫ ===
+                try
+                {
+                    UIFreePose ui = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+                    if (ui != null && Global.code != null && Global.code.freeCamera != null)
+                    {
+                        Camera freeCam = Global.code.freeCamera.GetComponent<Camera>();
+                        TakePhotos photoTaker = ui.GetComponent<TakePhotos>();
+                        if (freeCam != null && photoTaker != null)
+                        {
+                            Texture2D screenshot = photoTaker.CameraCapture(freeCam, new Rect(0f, 0f, 300f, 300f), "");
+                            if (screenshot != null)
+                            {
+                                byte[] bytes = screenshot.EncodeToPNG();
+                                string imgPath = Path.Combine(Plugin.SavesDirectory, sceneData.sceneName + ".png");
+                                File.WriteAllBytes(imgPath, bytes);
+                                Plugin.Log.LogWarning($"[Diorama] Превью диорамы успешно сохранено: {imgPath}");
+                                UnityEngine.Object.Destroy(screenshot);
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log.LogError($"[Diorama Photo Error] {ex.Message}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogError($"[Diorama Serialize Error] Ошибка сохранения JSON: {ex.Message}");
+            }
+        }
+
+        // Рекурсивный метод сбора костей персонажа
+        private static void GetBonesRecursively(Transform current, List<BoneSaveData> bonesList, HashSet<string> shield)
+        {
+            if (current == null) return;
+
+            // Если эта кость еще не была добавлена текущему персонажу
+            if (!shield.Contains(current.name))
+            {
+                shield.Add(current.name);
+
+                // Записываем её имя, локальную позицию и локальный поворот
+                bonesList.Add(new BoneSaveData
+                {
+                    boneName = current.name,
+                    localPosX = current.localPosition.x,
+                    localPosY = current.localPosition.y,
+                    localPosZ = current.localPosition.z,
+                    localRotX = current.localRotation.x,
+                    localRotY = current.localRotation.y,
+                    localRotZ = current.localRotation.z,
+                    localRotW = current.localRotation.w
+                });
+            }
+
+            // Рекурсивно идем глубже по иерархии костей (анатомическому дереву)
+            for (int i = 0; i < current.childCount; i++)
+            {
+                GetBonesRecursively(current.GetChild(i), bonesList, shield);
+            }
+        }
+    } // Конец класса DioramaSerializer
+} // Конец пространства имен DioramaMode
+
+================
+File: DioramaMode/DioramaUiPatch.cs
+================
+using HarmonyLib;
+using RuntimeGizmos;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace DioramaMode
+{
+    public class DioramaState
+    {
+        public static bool IsFreePoseWindowOpen = false;
+        public static Rect WindowRect = new Rect(20, 20, 220, 150);
+        public static bool IsSelectFileWindowOpen = false;
+        public static Rect FileWindowRect = new Rect(250, 20, 390, 400);
+        public static List<string> AvailableFiles = new List<string>();
+        public static Vector2 ScrollPosition = Vector2.zero;
+        public static Dictionary<string, Texture2D> LoadedPreviews = new Dictionary<string, Texture2D>();
+        public static bool IncludeFurniture = true; // По умолчанию включено
+        public static bool FreePlacement = false; // По умолчанию выключено
+
+        // Хранилище активной позы: ИмяПерсонажа -> (ИмяКости -> ДанныеКости)
+        public static Dictionary<string, Dictionary<string, BoneSaveData>> ActiveDioramaPoses = new Dictionary<string, Dictionary<string, BoneSaveData>>();
+
+        // Мировые координаты тел из диорамы: ИмяПерсонажа -> Позиция/Ротация
+        public static Dictionary<string, Vector3> CharacterTargetPositions = new Dictionary<string, Vector3>();
+        public static Dictionary<string, Quaternion> CharacterTargetRotations = new Dictionary<string, Quaternion>();
+
+        public static bool IsPlacingPreview = false; // Активен ли режим расстановки мышкой
+        public static List<FurnitureSaveData> PendingFurnitures = new List<FurnitureSaveData>();
+        public static List<CharacterSaveData> PendingCharacters = new List<CharacterSaveData>();
+    }
+
+    [HarmonyPatch(typeof(UIFreePose), "Open")]
+    public class FreePoseOpenPatch
+    {
+        [HarmonyPostfix]
+        public static void Postfix()
+        {
+            DioramaState.IsFreePoseWindowOpen = true;
+            Plugin.Log.LogInfo("[Diorama] Режим Free Pose открыт. Интерфейс Диорамы готов.");
+        }
+    }
+
+    [HarmonyPatch(typeof(UIFreePose), "Close")]
+    public class FreePoseClosePatch
+    {
+        [HarmonyPrefix]
+        public static void Prefix()
+        {
+            // === КРИТИЧЕСКИЙ ФИКС: Очищаем буферы Диорамы при выходе из Free Pose ===
+            // Это выгрузит позу из LateUpdate памяти и вернет управление ванильной игре!
+            DioramaState.ActiveDioramaPoses.Clear();
+            DioramaState.CharacterTargetPositions.Clear();
+            DioramaState.CharacterTargetRotations.Clear();
+            Plugin.Log.LogInfo("[Diorama] Оперативная память LateUpdate-буферов успешно очищена.");
+
+            DioramaState.IsFreePoseWindowOpen = false;
+            DioramaState.IsSelectFileWindowOpen = false;
+
+            if (DioramaController.Instance != null)
+            {
+                DioramaController.Instance.enabled = false;
+                DioramaController.Instance.enabled = true;
+            }
+            Plugin.Log.LogInfo("[Diorama] Режим Free Pose закрыт. Интерфейс Диорамы скрыт.");
+        }
+    }
+
+
+    [HarmonyPatch(typeof(TransformGizmo), "LateUpdate")]
+    public class DioramaGizmoLateUpdatePatch
+    {
+        // УСТАНАВЛИВАЕМ НАИНИЗШИЙ ПРИОРИТЕТ ДЛЯ НАШЕГО ПОСТФИКСА
+        // Это заставит Unity выполнить наш код ПОСЛЕ того, как мод Advanced Free Pose 
+        // выставил свою Т-позу. Мы перехватим управление в самый финальный миг кадра!
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyPostfix]
+        public static void Postfix()
+        {
+            // Работаем только если открыто окно и у нас есть загруженные данные диорамы
+            if (!DioramaState.IsFreePoseWindowOpen || DioramaState.ActiveDioramaPoses.Count == 0) return;
+
+            GameObject[] allObjects = Object.FindObjectsOfType<GameObject>();
+
+            foreach (GameObject obj in allObjects)
+            {
+                if (obj == null || obj.GetComponent<CharacterCustomization>() == null) continue;
+
+                string charName = obj.name;
+
+                // Удерживаем положение тела в пространстве комнаты диорамы
+                if (DioramaState.CharacterTargetPositions.TryGetValue(charName, out Vector3 targetPos))
+                {
+                    obj.transform.position = targetPos;
+                }
+                if (DioramaState.CharacterTargetRotations.TryGetValue(charName, out Quaternion targetRot))
+                {
+                    obj.transform.rotation = targetRot;
+                }
+
+                // Удерживаем все 186 анатомических костей скелета из JSON
+                if (DioramaState.ActiveDioramaPoses.TryGetValue(charName, out Dictionary<string, BoneSaveData> boneDict))
+                {
+                    ApplyBonesRecursivelyLate(obj.transform, boneDict);
+                }
+            }
+        }
+
+        private static void ApplyBonesRecursivelyLate(Transform currentTransform, Dictionary<string, BoneSaveData> boneDict)
+        {
+            if (currentTransform == null) return;
+
+            string name = currentTransform.name;
+
+            if (boneDict.ContainsKey(name))
+            {
+                BoneSaveData b = boneDict[name];
+
+                if (name == "hip")
+                {
+                    currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
+                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+                }
+                else
+                {
+                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
+                }
+            }
+
+            for (int i = 0; i < currentTransform.childCount; i++)
+            {
+                ApplyBonesRecursivelyLate(currentTransform.GetChild(i), boneDict);
+            }
+        }
+    }
+}
+
+================
+File: DioramaMode/Plugin.cs
+================
+using BepInEx;
+using BepInEx.Logging;
+using HarmonyLib;
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace DioramaMode
+{
+    [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
+    public class Plugin : BaseUnityPlugin
+    {
+        public const string PluginGuid = "com.lorifel007.dioramamode";
+        public const string PluginName = "Diorama Mode (Scene Save and Load)";
+        public const string PluginVersion = "0.1.0";
+
+        public static ManualLogSource Log;
+
+        // 1. Глобальная переменная для безопасного пути к сохранениям
+        public static string SavesDirectory { get; private set; }
+
+        private void Awake()
+        {
+            Log = Logger;
+            var harmony = new Harmony(PluginGuid);
+            harmony.PatchAll();
+
+            // Инициализируем безопасный путь в BepInEx/config/ и создаем папку
+            SavesDirectory = Path.Combine(Paths.ConfigPath, "DioramaSaves");
+            if (!Directory.Exists(SavesDirectory))
+            {
+                Directory.CreateDirectory(SavesDirectory);
+            }
+
+            // 2. Установка начальных координат окон (вертикальный стек у правого края)
+            float startY = (Screen.height - 580) / 2f; // Начальная точка по вертикали для всей группы окон
+
+            // Главное окошко (220х150) — сверху
+            DioramaState.WindowRect = new Rect(Screen.width - 240, startY, 220, 150);
+
+            // Окно выбора файлов (385х420) — открывается строго под главным с небольшим отступом влево (так как оно шире)
+            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 150 + 10, 385, 420);
+
+            Log.LogInfo($"{PluginName} успешно инициализирован!");
+
+            GameObject controllerObj = new GameObject("Diorama_Global_Controller");
+            controllerObj.AddComponent<DioramaController>();
+            DontDestroyOnLoad(controllerObj);
+        }
+
+        private void OnGUI()
+        {
+            if (DioramaState.IsFreePoseWindowOpen)
+            {
+                // Заменили GUILayout.Window на GUI.Window для корректного перетаскивания и фиксированных размеров Rect
+                DioramaState.WindowRect = GUI.Window(999, DioramaState.WindowRect, DrawDioramaWindow, "Diorama Mode");
+
+                if (DioramaState.IsSelectFileWindowOpen)
+                {
+                    DioramaState.FileWindowRect = GUI.Window(998, DioramaState.FileWindowRect, DrawFileSelectionWindow, "Select Diorama Scene");
+                }
+            }
+        }
+
+        private void DrawDioramaWindow(int windowID)
+        {
+            // 3. Блокировка кликов сквозь главное окно
+            if (DioramaState.WindowRect.Contains(Event.current.mousePosition))
+            {
+                GUI.BringWindowToFront(windowID);
+                if (Event.current.type == EventType.MouseDown || Event.current.type == EventType.MouseUp)
+                {
+                    Event.current.Use();
+                }
+            }
+
+            GUI.DragWindow(new Rect(0, 0, 220, 20));
+            GUILayout.Space(10);
+
+            if (GUILayout.Button("Save Scene", GUILayout.Height(35)))
+            {
+                if (DioramaController.Instance != null)
+                {
+                    DioramaController.Instance.StartSceneSaveMode();
+                }
+            }
+
+            GUILayout.Space(8);
+
+            string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Load Scene";
+            if (GUILayout.Button(loadBtnText, GUILayout.Height(35)))
+            {
+                DioramaState.IsSelectFileWindowOpen = !DioramaState.IsSelectFileWindowOpen;
+                if (DioramaState.IsSelectFileWindowOpen)
+                {
+                    RefreshSaveFilesList();
+                }
+            }
+        }
+
+        private void DrawFileSelectionWindow(int windowID)
+        {
+            // Блокировка кликов сквозь окно
+            if (DioramaState.FileWindowRect.Contains(Event.current.mousePosition))
+            {
+                GUI.BringWindowToFront(windowID);
+                if (Event.current.type == EventType.MouseDown || Event.current.type == EventType.MouseUp)
+                {
+                    Event.current.Use();
+                }
+            }
+
+            GUI.DragWindow(new Rect(0, 0, 380, 20));
+            GUILayout.Space(5);
+
+            if (GUILayout.Button("Refresh List", GUILayout.Height(25)))
+            {
+                RefreshSaveFilesList();
+            }
+
+            GUILayout.Space(5);
+
+            // === НОВЫЙ БЛОК НАСТРОЕК ЗАГРУЗКИ ===
+            GUILayout.BeginHorizontal(GUI.skin.box);
+            DioramaState.IncludeFurniture = GUILayout.Toggle(DioramaState.IncludeFurniture, " Include Furniture");
+            DioramaState.FreePlacement = GUILayout.Toggle(DioramaState.FreePlacement, " Free Placement");
+            GUILayout.EndHorizontal();
+            // ===================================
+
+            GUILayout.Space(5);
+
+            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(365), GUILayout.Height(290)); // Немного уменьшили высоту скролла (с 320 до 290), чтобы чекбокс влез в Rect окна
+
+            if (DioramaState.AvailableFiles.Count == 0)
+            {
+                GUILayout.Label("No diorama scenes found in config folder.");
+            }
+            else
+            {
+                foreach (string fullPath in DioramaState.AvailableFiles)
+                {
+                    string fileName = Path.GetFileName(fullPath);
+                    string displayName = Path.GetFileNameWithoutExtension(fullPath);
+
+                    GUILayout.BeginHorizontal(GUI.skin.box);
+
+                    if (DioramaState.LoadedPreviews.TryGetValue(fileName, out Texture2D previewTex) && previewTex != null)
+                    {
+                        GUILayout.Label(previewTex, GUILayout.Width(90), GUILayout.Height(90));
+                    }
+                    else
+                    {
+                        GUILayout.Box("No Pic", GUILayout.Width(90), GUILayout.Height(40));
+                    }
+
+                    GUILayout.Space(10);
+
+                    GUILayout.BeginVertical();
+                    GUILayout.Label(displayName, GUILayout.Width(200));
+                    GUILayout.Space(5);
+
+                    // ИСПРАВЛЕННАЯ КНОПКА ЗАГРУЗКИ (Сохранили оригинальные размеры 80х25)
+                    if (GUILayout.Button("Load Scene", GUILayout.Width(80), GUILayout.Height(25)))
+                    {
+                        Log.LogWarning($"[Diorama] Запрос на загрузку файла: {fileName}");
+
+                        // 1. Сначала просто парсим файл в память (данные осядут в буферах DioramaState)
+                        DioramaLoader.ParseJsonFile(fullPath);
+
+                        // 2. Проверяем режим размещения
+                        if (DioramaState.FreePlacement)
+                        {
+                            // Находим контроллер в сцене и запускаем режим превью мышкой
+                            if (DioramaController.Instance != null)
+                            {
+                                DioramaController.Instance.SetupPlacementPreview();
+                            }
+                            else
+                            {
+                                Log.LogError("[Diorama] Ошибка: Глобальный контроллер сцены DioramaController не найден!");
+                            }
+                        }
+                        else
+                        {
+                            // Обычная загрузка по старым мировым координатам из файла
+                            DioramaLoader.SpawnSceneInstantly();
+                        }
+                    }
+                    GUILayout.EndVertical();
+
+                    GUILayout.EndHorizontal();
+                }
+            }
+
+            GUILayout.EndScrollView();
+        }
+
+
+        private void RefreshSaveFilesList()
+        {
+            DioramaState.AvailableFiles.Clear();
+
+            foreach (var tex in DioramaState.LoadedPreviews.Values)
+            {
+                if (tex != null) UnityEngine.Object.Destroy(tex);
+            }
+            DioramaState.LoadedPreviews.Clear();
+
+            // 4. Используем новую общую переменную пути к папке
+            string directoryPath = Plugin.SavesDirectory;
+
+            if (Directory.Exists(directoryPath))
+            {
+                string[] files = Directory.GetFiles(directoryPath, "*.json");
+                Array.Sort(files);
+                Array.Reverse(files);
+                DioramaState.AvailableFiles.AddRange(files);
+
+                foreach (string jsonPath in files)
+                {
+                    string fileName = Path.GetFileName(jsonPath);
+                    // Заменили .Replace на безопасный ChangeExtension
+                    string pngPath = Path.ChangeExtension(jsonPath, ".png");
+
+                    if (File.Exists(pngPath))
+                    {
+                        try
+                        {
+                            byte[] imgBytes = File.ReadAllBytes(pngPath);
+                            Texture2D tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                            tex.LoadImage(imgBytes);
+                            DioramaState.LoadedPreviews[fileName] = tex;
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.LogError($"[Diorama UI] Ошибка чтения превью {Path.GetFileName(pngPath)}: {ex.Message}");
+                        }
+                    }
+                }
+                Log.LogInfo($"[Diorama] Список обновлен. Найдено диорам: {files.Length} (С превью: {DioramaState.LoadedPreviews.Count})");
+            }
+        }
+    }
+}
+
+================
+File: DioramaMode/Properties/AssemblyInfo.cs
+================
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+// General Information about an assembly is controlled through the following
+// set of attributes. Change these attribute values to modify the information
+// associated with an assembly.
+[assembly: AssemblyTitle("DioramaMode")]
+[assembly: AssemblyDescription("")]
+[assembly: AssemblyConfiguration("")]
+[assembly: AssemblyCompany("")]
+[assembly: AssemblyProduct("DioramaMode")]
+[assembly: AssemblyCopyright("Copyright ©  2026")]
+[assembly: AssemblyTrademark("")]
+[assembly: AssemblyCulture("")]
+
+// Setting ComVisible to false makes the types in this assembly not visible
+// to COM components.  If you need to access a type in this assembly from
+// COM, set the ComVisible attribute to true on that type.
+[assembly: ComVisible(false)]
+
+// The following GUID is for the ID of the typelib if this project is exposed to COM
+[assembly: Guid("830e1f87-a4bf-418b-afa9-e97b247c9596")]
+
+// Version information for an assembly consists of the following four values:
+//
+//      Major Version
+//      Minor Version
+//      Build Number
+//      Revision
+//
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+
+================
+File: repomix.config.json
+================
+{
+  "$schema": "https://repomix.com/schemas/latest/schema.json",
+  "input": {
+    "maxFileSize": 52428800
+  },
+  "output": {
+    "filePath": "repomix-output.txt",
+    "style": "plain",
+    "filePathStyle": "target-relative",
+    "parsableStyle": false,
+    "fileSummary": true,
+    "directoryStructure": true,
+    "files": true,
+    "removeComments": false,
+    "removeEmptyLines": false,
+    "compress": false,
+    "topFilesLength": 5,
+    "showLineNumbers": false,
+    "truncateBase64": false,
+    "copyToClipboard": false,
+    "includeFullDirectoryStructure": false,
+    "tokenCountTree": false,
+    "git": {
+      "sortByChanges": true,
+      "sortByChangesMaxCommits": 100,
+      "includeDiffs": false,
+      "includeLogs": false,
+      "includeLogsCount": 50
+    }
+  },
+  "include": [],
+  "ignore": {
+    "useGitignore": true,
+    "useDotIgnore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": []
+  },
+  "security": {
+    "enableSecurityCheck": true
+  },
+  "tokenCount": {
+    "encoding": "o200k_base"
+  }
+}
+
+
+
+
+
+================================================================
+End of Codebase
+================================================================
