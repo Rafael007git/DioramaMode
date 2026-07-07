@@ -178,6 +178,8 @@ namespace DioramaMode
             foreach (var cData in DioramaState.PendingCharacters)
             {
                 Vector3 originalPos = new Vector3(cData.posX, cData.posY, cData.posZ);
+
+                // ЗДЕСЬ ОСТАВЛЯЕМ НАШ СТАБИЛЬНЫЙ ФИКС: правильный порядок осей кватерниона
                 Quaternion originalRot = new Quaternion(cData.rotX, cData.rotY, cData.rotZ, cData.rotW);
 
                 Vector3 offset = originalPos - oldCenter;
@@ -190,20 +192,8 @@ namespace DioramaMode
                     boneDict[bone.boneName] = bone;
                 }
 
-                // УНИВЕРСАЛЬНЫЙ ФИКС ДЛЯ PLAYER И ОДИНОЧНЫХ СЦЕН
-                if (cData.characterName == "Player" && DioramaController.Instance != null)
-                {
-                    // Сначала инициализируем базовый UI игры через стандартный метод
-                    ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, new Dictionary<string, BoneSaveData>());
-
-                    // Теперь корутина точно проживет этот 1 кадр при любых условиях!
-                    Plugin.Instance.StartCoroutine(TeleportPlayerDelayed(cData.characterName, finalPos, finalRot, boneDict));
-                }
-                else
-                {
-                    // Для обычных суккубов всё работает мгновенно, как и раньше
-                    ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, boneDict);
-                }
+                // Спавним персонажей без корутин. Чуткое удержание вернет стабильность гизмо.
+                ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, boneDict);
             }
             Plugin.Log.LogWarning($"[Diorama] Сцена успешно воссоздана на новой позиции: {newCenter}");
         }
