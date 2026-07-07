@@ -196,9 +196,8 @@ namespace DioramaMode
                     // Сначала инициализируем базовый UI игры через стандартный метод
                     ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, new Dictionary<string, BoneSaveData>());
 
-                    // Но запись позы в LateUpdate-буфер откладываем на 1 кадр, 
-                    // чтобы пробить стартовую блокировку игры
-                    DioramaController.Instance.StartCoroutine(TeleportPlayerDelayed(cData.characterName, finalPos, finalRot, boneDict));
+                    // Теперь корутина точно проживет этот 1 кадр при любых условиях!
+                    Plugin.Instance.StartCoroutine(TeleportPlayerDelayed(cData.characterName, finalPos, finalRot, boneDict));
                 }
                 else
                 {

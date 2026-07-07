@@ -10,6 +10,8 @@ namespace DioramaMode
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
     public class Plugin : BaseUnityPlugin
     {
+        public static Plugin Instance { get; private set; }
+     
         public const string PluginGuid = "com.lorifel007.dioramamode";
         public const string PluginName = "Diorama Mode (Scene Save and Load)";
         public const string PluginVersion = "0.1.0";
@@ -21,6 +23,7 @@ namespace DioramaMode
 
         private void Awake()
         {
+            Instance = this; // Запоминаем ссылку при старте игры
             Log = Logger;
             var harmony = new Harmony(PluginGuid);
             harmony.PatchAll();
