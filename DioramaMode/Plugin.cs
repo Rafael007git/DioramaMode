@@ -12,7 +12,7 @@ namespace DioramaMode
     {
         public const string PluginGuid = "com.lorifel007.dioramamode";
         public const string PluginName = "Diorama Mode (Scene Save and Load)";
-        public const string PluginVersion = "0.0.2";
+        public const string PluginVersion = "0.1.0";
 
         public static ManualLogSource Log;
 
