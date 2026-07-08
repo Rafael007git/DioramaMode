@@ -316,33 +316,14 @@ namespace DioramaMode
             }
         }
 
-        // ТЕСТОВАЯ КНОПКА ИЗ ВЕРСИИ 0.1.2 + ИНТЕГРАЦИЯ БАГФИКСА 1
         public static void ExecuteRelaxTest()
         {
             CharacterCustomization[] allCharacters = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
-            if (allCharacters.Length == 0)
-            {
-                Plugin.Log.LogWarning("[Diorama Relax] Персонажи не найдены.");
-                return;
-            }
+            if (allCharacters.Length == 0) return;
 
             foreach (var character in allCharacters)
             {
                 if (character == null) continue;
-                string charName = character.gameObject.name;
-
-                // ИСПРАВЛЕНИЕ ОШИБКИ 1: Берем трансформ конкретного персонажа из цикла
-                Vector3 backupPos = character.transform.position;
-                Quaternion backupRot = character.transform.rotation;
-
-                if (DioramaState.CharacterTargetPositions.TryGetValue(charName, out Vector3 savedPos))
-                {
-                    backupPos = savedPos;
-                }
-                if (DioramaState.CharacterTargetRotations.TryGetValue(charName, out Quaternion savedRot))
-                {
-                    backupRot = savedRot;
-                }
 
                 DioramaFreezeHelper freezeHelper = character.gameObject.GetComponent<DioramaFreezeHelper>();
                 if (freezeHelper == null)
@@ -350,18 +331,16 @@ namespace DioramaMode
                     freezeHelper = character.gameObject.AddComponent<DioramaFreezeHelper>();
                 }
 
-                // Передаем точные эталонные координаты вниз в хелпер
-                freezeHelper.LockPhysicsAndAnimations(backupPos, backupRot);
+                freezeHelper.LockAnimationsOnly();
             }
 
-            // Очищаем буферы старой системы
+            // Полностью освобождаем буферы, возвращая управление гизмо
             DioramaState.ActiveDioramaPoses.Clear();
             DioramaState.CharacterTargetPositions.Clear();
             DioramaState.CharacterTargetRotations.Clear();
 
-            Plugin.Log.LogWarning("[Diorama Relax] Координаты принудительно выровнены по JSON. Старый LateUpdate отключен.");
+            Plugin.Log.LogWarning("[Diorama Relax] Управление костями передано движку Unity.");
         }
-
 
         private static string ExtractString(string line)
         {

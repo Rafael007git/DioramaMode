@@ -101,6 +101,26 @@ namespace DioramaMode
         }
     }
 
+    [HarmonyPatch(typeof(UIFreePose), "ToggleSelectors")]
+    public class DioramaToggleSelectorsPatch
+    {
+        [HarmonyPostfix]
+        public static void Postfix(UIFreePose __instance)
+        {
+            // Если мы сейчас находимся в режиме расслабленных анимаций (буферы пусты)
+            if (__instance.selectedCharacter != null && DioramaState.ActiveDioramaPoses.Count == 0)
+            {
+                Animator anim = __instance.selectedCharacter.GetComponent<Animator>();
+                if (anim != null && anim.speed > 0f)
+                {
+                    // Игра только что попыталась активировать персонажа, гасим скорость обратно в 0!
+                    anim.speed = 0f;
+                    anim.applyRootMotion = false;
+                    Plugin.Log.LogInfo($"[Diorama Защита] Перехвачена попытка игры оживить активного персонажа {__instance.selectedCharacter.name}. Скорость возвращена в 0.");
+                }
+            }
+        }
+    }
 
     [HarmonyPatch(typeof(TransformGizmo), "LateUpdate")]
     public class DioramaGizmoLateUpdatePatch
