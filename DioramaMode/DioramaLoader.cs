@@ -144,9 +144,6 @@ namespace DioramaMode
                 ApplyCharacterDiorama(cData.characterName, targetPos, targetRot, boneDict);
             }
 
-            DioramaState.ActiveDioramaPoses.Clear();
-            DioramaState.CharacterTargetPositions.Clear();
-            DioramaState.CharacterTargetRotations.Clear();
             Plugin.Log.LogWarning("[Diorama 0.1.3] Загрузка завершена на старом месте, буферы старого патча превентивно очищены.");
         }
 
@@ -200,9 +197,7 @@ namespace DioramaMode
                 // Спавним персонажей без корутин. Чуткое удержание вернет стабильность гизмо.
                 ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, boneDict);
             }
-            DioramaState.ActiveDioramaPoses.Clear();
-            DioramaState.CharacterTargetPositions.Clear();
-            DioramaState.CharacterTargetRotations.Clear();
+
             Plugin.Log.LogWarning("[Diorama 0.1.3] Загрузка завершена на новой позиции, буферы старого патча превентивно очищены.");
         }
 
@@ -223,29 +218,28 @@ namespace DioramaMode
 
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
-            Plugin.Log.LogWarning($"[Diorama 0.1.3] Автоматическая инъекция позы для {charName}... (Костей: {boneDict.Count})");
+            Plugin.Log.LogWarning($"[Diorama 0.1.4] Синхронизация позы для {charName}... (Костей: {boneDict.Count})");
 
             GameObject targetObj = GameObject.Find(charName);
-            if (targetObj == null)
-            {
-                Plugin.Log.LogError($"[Diorama 0.1.3] Персонаж {charName} не найден для инъекции позы.");
-                return;
-            }
+            if (targetObj == null) return;
 
             UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
             if (freePoseUI != null)
             {
                 Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
                 freePoseUI.selectedCharacter = targetObj.transform;
-
-                // Даем игре отработать свои стартовые методы (пусть выталкивает Киру под землю на -234м)
                 freePoseUI.LetRuntimeTransformRun();
                 freePoseUI.ToggleSelectors();
             }
 
-            // === ЖЕСТКИЙ СБРОС КООРДИНАТ НА БАЗУ JSON ===
+            // Нагло возвращаем корневой объект на координаты из JSON, аннулируя выталкивание игрой
             targetObj.transform.position = pos;
             targetObj.transform.rotation = rot;
+
+            // Заполняем буферы для старого LateUpdate-патча (чтобы позы гарантированно загрузились!)
+            DioramaState.CharacterTargetPositions[charName] = pos;
+            DioramaState.CharacterTargetRotations[charName] = rot;
+            DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
 
             // Находим или вешаем наш легкий хелпер из отдельного файла
             DioramaFreezeHelper freezeHelper = targetObj.GetComponent<DioramaFreezeHelper>();
@@ -254,12 +248,12 @@ namespace DioramaMode
                 freezeHelper = targetObj.AddComponent<DioramaFreezeHelper>();
             }
 
-            // Замораживаем аниматор (speed = 0) и отключаем RootMotion МГНОВЕННО,
-            // не давая физике сундука или пола подбросить персонажа вверх!
+            // Мягко усыпляем аниматор, блокируя Root Motion на старте
             freezeHelper.LockAnimationsOnly();
 
-            Plugin.Log.LogInfo($"[Diorama 0.1.3] {charName} успешно инициализирован на чистой высоте Y = {pos.y:F3} и переведен в Stay That Way.");
+            Plugin.Log.LogInfo($"[Diorama 0.1.4] {charName} переведен в режим удержания. Ожидание нажатия кнопки Relax для ручного редактирования костей.");
         }
+
 
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
