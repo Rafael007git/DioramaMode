@@ -59,6 +59,29 @@ namespace DioramaMode
                         rotW = obj.transform.rotation.w
                     };
 
+                    // === ТОЧЕЧНЫЙ СКАНЕР ВСТРОЕННОГО СВЕТА ===
+                    // Находим вообще все компоненты Light, которые разработчики спрятали внутри персонажа
+                    Light[] internalLights = obj.GetComponentsInChildren<Light>(true);
+                    foreach (Light light in internalLights)
+                    {
+                        // Выводим точное имя объекта со светом в консоль BepInEx красным/желтым цветом
+                        Plugin.Log.LogError($"[Diorama Свет] Внутри скелета {obj.name} обнаружен огонек: \"{light.gameObject.name}\"");
+
+                        // Сразу записываем его в список костей персонажа, притворяясь костью!
+                        cData.bones.Add(new BoneSaveData
+                        {
+                            boneName = light.gameObject.name,
+                            localPosX = light.transform.localPosition.x,
+                            localPosY = light.transform.localPosition.y,
+                            localPosZ = light.transform.localPosition.z,
+                            localRotX = light.transform.localRotation.x,
+                            localRotY = light.transform.localRotation.y,
+                            localRotZ = light.transform.localRotation.z,
+                            localRotW = light.transform.localRotation.w
+                        });
+                    }
+                    // ========================================
+
                     // Создаем временный щит уникальности для текущего суккуба
                     HashSet<string> addedBonesShield = new HashSet<string>();
 
