@@ -203,68 +203,64 @@ namespace DioramaMode
             if (visualCircle.GetComponent<Collider>() != null)
                 visualCircle.GetComponent<Collider>().enabled = false;
 
-            Renderer circleRenderer = visualCircle.GetComponent<Renderer>();
-            if (circleRenderer != null)
+            // Настройка полупрозрачного зеленого материала для круга превью
+            Shader unlitShader = Shader.Find("Unlit/Color");
+            if (unlitShader == null) unlitShader = Shader.Find("Sprites/Default");
+            if (unlitShader != null)
             {
-                circleRenderer.material = new Material(Shader.Find("Sprites/Default"));
-                circleRenderer.material.color = new Color(0f, 1f, 0f, 0.25f);
+                Material mat = new Material(unlitShader);
+                mat.color = new Color(0f, 1f, 0f, 0.25f);
+                visualCircle.GetComponent<MeshRenderer>().material = mat;
             }
 
-            if (DioramaState.IncludeFurniture)
-            {
-                foreach (var fData in DioramaState.PendingFurnitures)
-                {
-                    if (RM.code != null && RM.code.allBuildings != null)
-                    {
-                        Transform prefab = RM.code.allBuildings.GetItemWithName(fData.assetName);
-                        if (prefab != null)
-                        {
-                            Transform ghost = UnityEngine.Object.Instantiate<Transform>(prefab, previewRootObj.transform);
-                            ghost.name = fData.assetName + "_Ghost";
+            // === ХОД ПРИЗРАКОВ: Инициализируем голограммы в стартовой точке превью ===
+            // Передаем старый центр диорамы как точку отсчета
+            DioramaGhostManager.CreateGhosts(previewRootObj.transform.position, previewRootObj.transform.rotation, oldSceneCenter);
 
-                            Vector3 originalPos = new Vector3(fData.posX, fData.posY, fData.posZ);
-                            Vector3 offset = originalPos - oldSceneCenter;
-                            ghost.localPosition = offset;
-                            ghost.localRotation = new Quaternion(fData.rotX, fData.rotY, fData.rotZ, fData.rotW);
 
-                            foreach (var col in ghost.GetComponentsInChildren<Collider>())
-                            {
-                                col.enabled = false;
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         private void ConfirmPlacement()
         {
             DioramaState.IsPlacingPreview = false;
-            DioramaState.IsFreePoseWindowOpen = true;
             Vector3 newCenter = previewRootObj.transform.position;
-            Quaternion newRotation = previewRootObj.transform.rotation;
+            Quaternion newRot = previewRootObj.transform.rotation;
 
-            Destroy(previewRootObj);
-            DioramaLoader.SpawnSceneWithOffset(oldSceneCenter, newCenter, newRotation);
+            // === ХОД ПРИЗРАКОВ: Начисто удаляем голограммы перед спавном реальной сцены ===
+            DioramaGhostManager.ClearGhosts();
+
+            if (previewRootObj != null)
+            {
+                UnityEngine.Object.Destroy(previewRootObj);
+            }
+
+            // Воссоздаем сцену со смещением
+            DioramaLoader.SpawnSceneWithOffset(oldSceneCenter, newCenter, newRot);
+            DioramaState.IsFreePoseWindowOpen = true;
         }
 
         private void CancelPlacement()
         {
             DioramaState.IsPlacingPreview = false;
+
+            // === ХОД ПРИЗРАКОВ: Стираем силуэты при отмене загрузки ===
+            DioramaGhostManager.ClearGhosts();
+
+            if (previewRootObj != null)
+            {
+                UnityEngine.Object.Destroy(previewRootObj);
+            }
             DioramaState.IsFreePoseWindowOpen = true;
-            if (previewRootObj != null) Destroy(previewRootObj);
-            Plugin.Log.LogInfo("[Diorama] Свободное размещение отменено игроком.");
+            Plugin.Log.LogInfo("[Diorama] Размещение диорамы отменено.");
         }
 
-        private void OnDestroy()
+        // Обновление позиций голограмм при движении мыши (вызывается из Update)
+        private void UpdateGhostsInPlacement()
         {
-            if (Instance == this) Instance = null;
-        }
-
-        private void OnDisable()
-        {
-            isPlacementMode = false;
-            if (circleRenderer != null) circleRenderer.positionCount = 0;
+            if (DioramaState.IsPlacingPreview && previewRootObj != null)
+            {
+                DioramaGhostManager.UpdateGhostsPosition(previewRootObj.transform.position, previewRootObj.transform.rotation);
+            }
         }
     }
 }

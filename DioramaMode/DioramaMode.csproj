@@ -81,6 +81,7 @@
     <Compile Include="DioramaController.cs" />
     <Compile Include="DioramaData.cs" />
     <Compile Include="DioramaFreezeHelper.cs" />
+    <Compile Include="DioramaGhostManager.cs" />
     <Compile Include="DioramaLoader.cs" />
     <Compile Include="DioramaSerializer.cs" />
     <Compile Include="DioramaUiPatch.cs" />
