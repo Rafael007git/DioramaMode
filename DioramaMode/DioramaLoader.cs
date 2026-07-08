@@ -11,8 +11,21 @@ namespace DioramaMode
     {
         public static void LoadSpecificScene(string filePath)
         {
+            // 1. Просто читаем данные из JSON в списки PendingCharacters и PendingFurnitures
             ParseJsonFile(filePath);
-            SpawnSceneInstantly();
+
+            // 2. Включаем режим Свободного Размещения (Free Placing)
+            if (DioramaController.Instance != null)
+            {
+                Plugin.Log.LogWarning("[Diorama 0.1.4] Включаем режим интерактивного превью сцены...");
+                DioramaController.Instance.SetupPlacementPreview();
+            }
+            else
+            {
+                Plugin.Log.LogError("[Diorama 0.1.4] Ошибка: DioramaController.Instance не инициализирован!");
+                // Если контроллера нет, спавним как раньше намертво
+                SpawnSceneInstantly();
+            }
         }
 
         public static void ParseJsonFile(string filePath)

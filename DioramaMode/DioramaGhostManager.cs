@@ -13,27 +13,27 @@ namespace DioramaMode
         {
             if (ghostMaterial == null)
             {
-                Shader standardShader = Shader.Find("Standard");
-                ghostMaterial = new Material(standardShader);
+                // Ищем самый базовый шейдер игры, который гарантированно работает с цветом и прозрачностью
+                Shader ghostShader = Shader.Find("Legacy Shaders/Transparent/Diffuse");
+                if (ghostShader == null) ghostShader = Shader.Find("Sprites/Default");
+                if (ghostShader == null) ghostShader = Shader.Find("Standard");
 
-                // Перевод материала в режим Transparent (Прозрачность)
-                ghostMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                ghostMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                ghostMaterial.SetInt("_ZWrite", 0);
-                ghostMaterial.DisableKeyword("_ALPHATEST_ON");
-                ghostMaterial.EnableKeyword("_ALPHABLEND_ON");
-                ghostMaterial.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-                ghostMaterial.renderQueue = 3000;
+                ghostMaterial = new Material(ghostShader);
+                // Яркий полупрозрачный голубой цвет
+                ghostMaterial.color = new Color(0.0f, 0.6f, 1.0f, 0.50f);
 
-                // Красивый неоново-голубой цвет с альфа-прозрачностью 40%
-                ghostMaterial.SetColor("_Color", new Color(0.0f, 0.5f, 1.0f, 0.40f));
-
-                // Легкое свечение (Emission)
-                ghostMaterial.EnableKeyword("_EMISSION");
-                ghostMaterial.SetColor("_EmissionColor", new Color(0.0f, 0.2f, 0.4f));
+                if (ghostShader.name.Contains("Standard"))
+                {
+                    ghostMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    ghostMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    ghostMaterial.SetInt("_ZWrite", 0);
+                    ghostMaterial.EnableKeyword("_ALPHABLEND_ON");
+                    ghostMaterial.renderQueue = 3000;
+                }
             }
             return ghostMaterial;
         }
+
 
         // Спавн призраков при активации режима Free Placing
         public static void CreateGhosts(Vector3 centerPos, Quaternion centerRot, Vector3 oldCenterPoint)
