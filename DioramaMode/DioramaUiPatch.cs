@@ -76,6 +76,17 @@ namespace DioramaMode
             DioramaState.IsFreePoseWindowOpen = false;
             DioramaState.IsSelectFileWindowOpen = false;
 
+            // Автоматическая разморозка при выходе
+            CharacterCustomization[] allChars = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
+            foreach (var character in allChars)
+            {
+                if (character != null)
+                {
+                    DioramaFreezeHelper helper = character.GetComponent<DioramaFreezeHelper>();
+                    if (helper != null) helper.Thaw();
+                }
+            }
+
             // Сбрасываем таймер сессии для следующего раза
             Plugin.FreePoseTimer = 0f;
 

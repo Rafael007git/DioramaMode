@@ -145,6 +145,7 @@ namespace DioramaMode
             }
             Plugin.Log.LogWarning("[Diorama] Загрузка диорамы полностью завершена!");
         }
+        
         public static void SpawnSceneWithOffset(Vector3 oldCenter, Vector3 newCenter, Quaternion newRotation)
         {
             ClearGameGizmos();
@@ -197,7 +198,6 @@ namespace DioramaMode
             }
             Plugin.Log.LogWarning($"[Diorama] Сцена успешно воссоздана на новой позиции: {newCenter}");
         }
-
 
         private static void ClearGameGizmos()
         {
@@ -295,6 +295,39 @@ namespace DioramaMode
             }
         }
 
+        // ТЕСТОВАЯ КНОПКА ИЗ ВЕРСИИ 0.1.2 + ИНТЕГРАЦИЯ БАГФИКСА 1
+        public static void ExecuteRelaxTest()
+        {
+            CharacterCustomization[] allCharacters = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
+            if (allCharacters.Length == 0)
+            {
+                Plugin.Log.LogWarning("[Diorama Relax] Персонажи не найдены.");
+                return;
+            }
+
+            foreach (var character in allCharacters)
+            {
+                if (character == null) continue;
+
+                // Находим или добавляем наш новый компонент из отдельного файла
+                DioramaFreezeHelper freezeHelper = character.gameObject.GetComponent<DioramaFreezeHelper>();
+                if (freezeHelper == null)
+                {
+                    freezeHelper = character.gameObject.AddComponent<DioramaFreezeHelper>();
+                }
+
+                // Переводим персонажа в режим жесткого удержания высоты и остановки аниматора
+                freezeHelper.LockPhysicsAndAnimations();
+            }
+
+            // Очищаем буферы LateUpdate, чтобы полностью отключить старый «цементный» патч
+            DioramaState.ActiveDioramaPoses.Clear();
+            DioramaState.CharacterTargetPositions.Clear();
+            DioramaState.CharacterTargetRotations.Clear();
+
+            Plugin.Log.LogWarning("[Diorama Relax] Патч LateUpdate отключен. Включена изоляция физики.");
+        }
+
         private static string ExtractString(string line)
         {
             int colonIndex = line.IndexOf(':');
@@ -341,46 +374,6 @@ namespace DioramaMode
             DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
 
             Plugin.Log.LogInfo($"[Diorama Фикс] Отложенная инициализация для {charName} успешно выполнена.");
-        }
-
-        public static void ExecuteRelaxTest()
-        {
-            // Находим всех кастомизируемых персонажей (суккубов и игрока) в сцене
-            CharacterCustomization[] allCharacters = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
-
-            if (allCharacters.Length == 0)
-            {
-                Plugin.Log.LogWarning("[Diorama Relax Test] Персонажи для теста не найдены в сцене.");
-                return;
-            }
-
-            foreach (var character in allCharacters)
-            {
-                if (character == null) continue;
-
-                Animator animator = character.GetComponent<Animator>();
-                if (animator != null)
-                {
-                    // Гарантируем, что анимации продолжают обрабатываться, даже если камера отвернулась
-                    animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                    // Выставляем скорость анимации в 0 — это "замораживает" текущую позу
-                    animator.speed = 0f;
-
-                    Plugin.Log.LogInfo($"[Diorama Relax Test] Аниматор персонажа {character.gameObject.name} успешно остановлен (speed = 0).");
-                }
-                else
-                {
-                    Plugin.Log.LogWarning($"[Diorama Relax Test] У объекта {character.gameObject.name} не найден компонент Animator.");
-                }
-            }
-
-            // КРИТИЧЕСКИЙ ШАГ ДЛЯ ТЕСТА:
-            // Временно очищаем LateUpdate-буферы, чтобы наш старый патч на TransformGizmo ПРЕКРАТИЛ удерживать кости «цементом».
-            DioramaState.ActiveDioramaPoses.Clear();
-            DioramaState.CharacterTargetPositions.Clear();
-            DioramaState.CharacterTargetRotations.Clear();
-
-            Plugin.Log.LogWarning("[Diorama Relax Test] Логика LateUpdate отключена. Кости отданы под контроль движка и гизмо!");
         }
 
     }
