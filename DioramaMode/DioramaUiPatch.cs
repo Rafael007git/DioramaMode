@@ -121,19 +121,23 @@ namespace DioramaMode
         private static void ApplyBonesRecursivelyLate(Transform currentTransform, Dictionary<string, BoneSaveData> boneDict)
         {
             if (currentTransform == null) return;
+
             string name = currentTransform.name;
 
             if (boneDict.ContainsKey(name))
             {
                 BoneSaveData b = boneDict[name];
 
-                if (name == "hip")
+                // Используем наш особый раздел из справочника костей!
+                if (DioramaConstants.PositionalObjectsRegistry.Contains(name))
                 {
+                    // Для таза и огоньков света восстанавливаем И позицию, И поворот
                     currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
                 }
                 else
                 {
+                    // Для всех остальных биологических костей скелета восстанавливаем только поворот
                     currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
                 }
             }
@@ -143,6 +147,7 @@ namespace DioramaMode
                 ApplyBonesRecursivelyLate(currentTransform.GetChild(i), boneDict);
             }
         }
+
     }
 
 }

@@ -4,6 +4,7 @@ namespace DioramaMode
 {
     public static class DioramaConstants
     {
+        // 1. Общий список всех разрешенных объектов (биологические кости + свет)
         public static readonly HashSet<string> AnatomyBoneRegistry = new HashSet<string>
         {
             // Корневые узлы и таз
@@ -27,7 +28,7 @@ namespace DioramaMode
             "lSmallToe3", "lSmallToe3_2", "rSmallToe3", "rSmallToe3_2",
             "lSmallToe4", "lSmallToe4_2", "rSmallToe4", "rSmallToe4_2",
 
-            // Верхние конечности (Плечи, руки и запястья)
+            // Upper Extremities (Плечи, руки и запястья)
             "lCollar", "rCollar", "lShldrBend", "rShldrBend", "lShldrTwist", "rShldrTwist",
             "lForearmBend", "rForearmBend", "lForearmTwist", "rForearmTwist", "lHand", "rHand",
             "lCarpal1", "lCarpal2", "lCarpal3", "lCarpal4",
@@ -60,7 +61,20 @@ namespace DioramaMode
             "rEyelidUpperOuter", "rEyelidUpper", "rEyelidUpperInner", "rEyelidInner",
 
             // Язык
-            "tongue01", "tongue02", "tongue03", "tongue04"
+            "tongue01", "tongue02", "tongue03", "tongue04",
+
+            // Источники света
+            "Point Light (1)", "Point Light (5)", "Point Light (9)"
+        };
+
+        // === ОСОБЫЙ РАЗДЕЛ СПРАВОЧНИКА ===
+        // Объекты, которым критически важно возвращать и локальную ПОЗИЦИЮ (смещение), а не только поворот
+        public static readonly HashSet<string> PositionalObjectsRegistry = new HashSet<string>
+        {
+            "hip",
+            "Point Light (1)",
+            "Point Light (5)",
+            "Point Light (9)"
         };
     }
 }
