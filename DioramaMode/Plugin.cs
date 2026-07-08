@@ -4,19 +4,25 @@ using HarmonyLib;
 using System;
 using System.IO;
 using UnityEngine;
+using BepInEx.Configuration;
 
 namespace DioramaMode
 {
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
     public class Plugin : BaseUnityPlugin
-    {
-        public static Plugin Instance { get; private set; }
-     
+    {  
         public const string PluginGuid = "com.lorifel007.dioramamode";
         public const string PluginName = "Diorama Mode (Scene Save and Load)";
         public const string PluginVersion = "0.1.0";
 
+        public static Plugin Instance { get; private set; }
         public static ManualLogSource Log;
+
+        // Переменные для защиты от случайного выхода из Free Pose Mode
+        public static ConfigEntry<float> TimeBeforeProtection;
+        public static float FreePoseTimer = 0f;
+        public static bool IsEscWarningOpen = false;
+        private Rect escWarningRect = new Rect(Screen.width / 2 - 150, Screen.height / 2 - 75, 300, 150);
 
         // 1. Глобальная переменная для безопасного пути к сохранениям
         public static string SavesDirectory { get; private set; }
@@ -35,6 +41,14 @@ namespace DioramaMode
                 Directory.CreateDirectory(SavesDirectory);
             }
 
+            // Автоматически биндим переменную в конфиг-файл BepInEx
+            TimeBeforeProtection = Config.Bind<float>(
+                "Protection",                       // Имя секции в файле конфигурации [Protection]
+                "Time Before Protection",           // Название параметра внутри секции
+                60f,                                // Время по умолчанию (60 секунд / 1 минута)
+                "Время в секундах, после которого включается защита от случайного нажатия Esc в режиме Free Pose" // Комментарий-подсказка
+            );
+
             // 2. Установка начальных координат окон (вертикальный стек у правого края)
             float startY = (Screen.height - 580) / 2f; // Начальная точка по вертикали для всей группы окон
 
@@ -49,6 +63,17 @@ namespace DioramaMode
             GameObject controllerObj = new GameObject("Diorama_Global_Controller");
             controllerObj.AddComponent<DioramaController>();
             DontDestroyOnLoad(controllerObj);
+
+            Plugin.Log.LogInfo("[Diorama] Конфигурация защиты успешно зарегистрирована в BepInEx.");
+        }
+
+        private void Update()
+        {
+            // Если окно Free Pose открыто, каждую секунду увеличиваем таймер
+            if (DioramaState.IsFreePoseWindowOpen && !IsEscWarningOpen)
+            {
+                FreePoseTimer += Time.deltaTime;
+            }
         }
 
         private void OnGUI()
@@ -62,6 +87,12 @@ namespace DioramaMode
                 {
                     DioramaState.FileWindowRect = GUI.Window(998, DioramaState.FileWindowRect, DrawFileSelectionWindow, "Select Diorama Scene");
                 }
+            }
+
+            if (IsEscWarningOpen)
+            {
+                // Отрисовываем модальное окно по центру экрана
+                escWarningRect = GUI.Window(999, escWarningRect, DrawEscWarningWindow, "WARNING!");
             }
         }
 
@@ -198,6 +229,35 @@ namespace DioramaMode
             GUILayout.EndScrollView();
         }
 
+        private void DrawEscWarningWindow(int windowID)
+        {
+            GUI.Label(new Rect(20, 30, 260, 40), "You may loose your unsaved free pose data!\nExit anyway?");
+
+            // Кнопка YES — игрок действительно хочет выйти
+            if (GUI.Button(new Rect(40, 90, 90, 30), "Yes"))
+            {
+                IsEscWarningOpen = false;
+
+                // Принудительно вызываем оригинальное закрытие интерфейса игры, минуя нашу защиту
+                UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+                if (freePoseUI != null)
+                {
+                    // Чтобы патч не перехватил этот вызов, мы временно сбрасываем таймер в ноль
+                    FreePoseTimer = 0f;
+                    freePoseUI.Close();
+                }
+            }
+
+            // Кнопка NO — мисклик, возвращаемся к редактированию
+            if (GUI.Button(new Rect(170, 90, 90, 30), "No"))
+            {
+                IsEscWarningOpen = false;
+                // Просто закрываем окно предупреждения, игра остается в режиме Free Pose
+            }
+
+            // Позволяет перетаскивать окно мышкой за заголовок
+            GUI.DragWindow(new Rect(0, 0, 10000, 20));
+        }
 
         private void RefreshSaveFilesList()
         {

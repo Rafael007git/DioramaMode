@@ -30,32 +30,54 @@ namespace DioramaMode
         public static List<CharacterSaveData> PendingCharacters = new List<CharacterSaveData>();
     }
 
+
     [HarmonyPatch(typeof(UIFreePose), "Open")]
     public class FreePoseOpenPatch
     {
+        [HarmonyPatch(typeof(UIFreePose), "Open")]
         [HarmonyPostfix]
         public static void Postfix()
         {
             DioramaState.IsFreePoseWindowOpen = true;
-            Plugin.Log.LogInfo("[Diorama] Режим Free Pose открыт. Интерфейс Диорамы готов.");
+            Plugin.FreePoseTimer = 0f; // Обнуляем таймер защиты при старте сессии
+            Plugin.IsEscWarningOpen = false;
+            Plugin.Log.LogInfo("[Diorama] Режим Free Pose открыт. Таймер защиты запущен.");
         }
     }
+
 
     [HarmonyPatch(typeof(UIFreePose), "Close")]
     public class FreePoseClosePatch
     {
         [HarmonyPrefix]
-        public static void Prefix()
+        public static bool Prefix()
         {
-            // === КРИТИЧЕСКИЙ ФИКС: Очищаем буферы Диорамы при выходе из Free Pose ===
-            // Это выгрузит позу из LateUpdate памяти и вернет управление ванильной игре!
+            // Если таймер натикал больше, чем указано в конфиге, и окно предупреждения еще не открыто
+            if (Plugin.FreePoseTimer > Plugin.TimeBeforeProtection.Value)
+            {
+                // Если игрок нажал именно клавишу Escape (а не кликнул кнопку закрытия в GUI, если она есть)
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    // Включаем наше GUI окно предупреждения
+                    Plugin.IsEscWarningOpen = true;
+
+                    Plugin.Log.LogWarning($"[Diorama Защита] Перехвачено нажатие Esc! Время сессии: {Plugin.FreePoseTimer:F1} сек. Закрытие заблокировано.");
+
+                    return false; // ИНТЕРЕСНЫЙ МАНЕВР: возвращаем false, полностью блокируя закрытие Free Pose игры!
+                }
+            }
+
+            // === КРИТИЧЕСКИЙ ФИКС: Если проверка пройдена (или нажали "Yes"), очищаем буферы ===
             DioramaState.ActiveDioramaPoses.Clear();
             DioramaState.CharacterTargetPositions.Clear();
             DioramaState.CharacterTargetRotations.Clear();
-            Plugin.Log.LogInfo("[Diorama] Оперативная память LateUpdate-буферов успешно очищена.");
+            Plugin.Log.LogInfo("[Diorama] Оперативная память LateUpdate-буферов успешно очищена при выходе.");
 
             DioramaState.IsFreePoseWindowOpen = false;
             DioramaState.IsSelectFileWindowOpen = false;
+
+            // Сбрасываем таймер сессии для следующего раза
+            Plugin.FreePoseTimer = 0f;
 
             if (DioramaController.Instance != null)
             {
@@ -63,6 +85,8 @@ namespace DioramaMode
                 DioramaController.Instance.enabled = true;
             }
             Plugin.Log.LogInfo("[Diorama] Режим Free Pose закрыт. Интерфейс Диорамы скрыт.");
+
+            return true; // Разрешаем игре закрыть интерфейс штатно
         }
     }
 
