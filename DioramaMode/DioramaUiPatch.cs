@@ -30,7 +30,6 @@ namespace DioramaMode
         public static List<CharacterSaveData> PendingCharacters = new List<CharacterSaveData>();
     }
 
-
     [HarmonyPatch(typeof(UIFreePose), "Open")]
     public class FreePoseOpenPatch
     {
@@ -107,16 +106,31 @@ namespace DioramaMode
         [HarmonyPostfix]
         public static void Postfix(UIFreePose __instance)
         {
-            // Если мы сейчас находимся в режиме расслабленных анимаций (буферы пусты)
-            if (__instance.selectedCharacter != null && DioramaState.ActiveDioramaPoses.Count == 0)
+            // Проверяем, выбран ли персонаж
+            if (__instance.selectedCharacter != null)
             {
+                string charName = __instance.selectedCharacter.name;
+                float currentY = __instance.selectedCharacter.position.y;
+
                 Animator anim = __instance.selectedCharacter.GetComponent<Animator>();
-                if (anim != null && anim.speed > 0f)
+                float animSpeed = anim != null ? anim.speed : -1f;
+
+                // Логируем КАЖДОЕ переключение персонажа мышкой в интерфейсе
+                Plugin.Log.LogWarning($"[Diorama ДИАГНОСТИКА КЛИКА] Выбран персонаж: {charName}. Текущая высота Y = {currentY:F3}. Скорость аниматора игры = {animSpeed:F1}");
+
+                // Если мы уже нажали Relax (буферы пусты), защищаем персонажа от "пробуждения" игрой
+                if (DioramaState.ActiveDioramaPoses.Count == 0)
                 {
-                    // Игра только что попыталась активировать персонажа, гасим скорость обратно в 0!
-                    anim.speed = 0f;
-                    anim.applyRootMotion = false;
-                    Plugin.Log.LogInfo($"[Diorama Защита] Перехвачена попытка игры оживить активного персонажа {__instance.selectedCharacter.name}. Скорость возвращена в 0.");
+                    if (anim != null && anim.speed > 0f)
+                    {
+                        anim.speed = 0f;
+                        anim.applyRootMotion = false;
+
+                        // Фиксируем высоту ПОСЛЕ принудительного усыпления
+                        float postY = __instance.selectedCharacter.position.y;
+
+                        Plugin.Log.LogError($"[Diorama ЗАЩИТА] Игра попыталась разбудить {charName}! Аниматор принудительно усыплен (speed=0). Высота до усыпления: {currentY:F3}, после: {postY:F3}");
+                    }
                 }
             }
         }

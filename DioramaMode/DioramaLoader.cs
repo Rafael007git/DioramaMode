@@ -319,7 +319,7 @@ namespace DioramaMode
         public static void ExecuteRelaxTest()
         {
             CharacterCustomization[] allCharacters = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
-            if (allCharacters.Length == 0) return;
+            Plugin.Log.LogWarning($"[Diorama ДИАГНОСТИКА] Запуск Relax. Найдено персонажей в сцене: {allCharacters.Length}");
 
             foreach (var character in allCharacters)
             {
@@ -339,7 +339,7 @@ namespace DioramaMode
             DioramaState.CharacterTargetPositions.Clear();
             DioramaState.CharacterTargetRotations.Clear();
 
-            Plugin.Log.LogWarning("[Diorama Relax] Управление костями передано движку Unity.");
+            Plugin.Log.LogWarning("[Diorama ДИАГНОСТИКА] Старый LateUpdate-патч полностью отключен. Буферы очищены!");
         }
 
         private static string ExtractString(string line)
