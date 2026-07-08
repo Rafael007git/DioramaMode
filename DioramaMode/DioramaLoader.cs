@@ -342,5 +342,46 @@ namespace DioramaMode
 
             Plugin.Log.LogInfo($"[Diorama Фикс] Отложенная инициализация для {charName} успешно выполнена.");
         }
+
+        public static void ExecuteRelaxTest()
+        {
+            // Находим всех кастомизируемых персонажей (суккубов и игрока) в сцене
+            CharacterCustomization[] allCharacters = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
+
+            if (allCharacters.Length == 0)
+            {
+                Plugin.Log.LogWarning("[Diorama Relax Test] Персонажи для теста не найдены в сцене.");
+                return;
+            }
+
+            foreach (var character in allCharacters)
+            {
+                if (character == null) continue;
+
+                Animator animator = character.GetComponent<Animator>();
+                if (animator != null)
+                {
+                    // Гарантируем, что анимации продолжают обрабатываться, даже если камера отвернулась
+                    animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    // Выставляем скорость анимации в 0 — это "замораживает" текущую позу
+                    animator.speed = 0f;
+
+                    Plugin.Log.LogInfo($"[Diorama Relax Test] Аниматор персонажа {character.gameObject.name} успешно остановлен (speed = 0).");
+                }
+                else
+                {
+                    Plugin.Log.LogWarning($"[Diorama Relax Test] У объекта {character.gameObject.name} не найден компонент Animator.");
+                }
+            }
+
+            // КРИТИЧЕСКИЙ ШАГ ДЛЯ ТЕСТА:
+            // Временно очищаем LateUpdate-буферы, чтобы наш старый патч на TransformGizmo ПРЕКРАТИЛ удерживать кости «цементом».
+            DioramaState.ActiveDioramaPoses.Clear();
+            DioramaState.CharacterTargetPositions.Clear();
+            DioramaState.CharacterTargetRotations.Clear();
+
+            Plugin.Log.LogWarning("[Diorama Relax Test] Логика LateUpdate отключена. Кости отданы под контроль движка и гизмо!");
+        }
+
     }
 }

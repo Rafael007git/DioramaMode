@@ -121,6 +121,20 @@ namespace DioramaMode
 
             GUILayout.Space(8);
 
+            // === НАША НОВАЯ ТЕСТОВАЯ КНОПКА RELAX ===
+            // Показываем её только если в памяти плагина сейчас удерживается какая-то загруженная диорама
+            if (DioramaState.ActiveDioramaPoses.Count > 0)
+            {
+                GUI.backgroundColor = Color.green; // Подсветим кнопку для наглядности
+                if (GUILayout.Button("Relax Animations", GUILayout.Height(30)))
+                {
+                    DioramaLoader.ExecuteRelaxTest();
+                }
+                GUI.backgroundColor = Color.white; // Сбрасываем цвет GUI назад
+                GUILayout.Space(8);
+            }
+            // =======================================
+
             string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Load Scene";
             if (GUILayout.Button(loadBtnText, GUILayout.Height(35)))
             {
