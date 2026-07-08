@@ -329,25 +329,39 @@ namespace DioramaMode
             foreach (var character in allCharacters)
             {
                 if (character == null) continue;
+                string charName = character.gameObject.name;
 
-                // Находим или добавляем наш новый компонент из отдельного файла
+                // ИСПРАВЛЕНИЕ ОШИБКИ 1: Берем трансформ конкретного персонажа из цикла
+                Vector3 backupPos = character.transform.position;
+                Quaternion backupRot = character.transform.rotation;
+
+                if (DioramaState.CharacterTargetPositions.TryGetValue(charName, out Vector3 savedPos))
+                {
+                    backupPos = savedPos;
+                }
+                if (DioramaState.CharacterTargetRotations.TryGetValue(charName, out Quaternion savedRot))
+                {
+                    backupRot = savedRot;
+                }
+
                 DioramaFreezeHelper freezeHelper = character.gameObject.GetComponent<DioramaFreezeHelper>();
                 if (freezeHelper == null)
                 {
                     freezeHelper = character.gameObject.AddComponent<DioramaFreezeHelper>();
                 }
 
-                // Переводим персонажа в режим жесткого удержания высоты и остановки аниматора
-                freezeHelper.LockPhysicsAndAnimations();
+                // Передаем точные эталонные координаты вниз в хелпер
+                freezeHelper.LockPhysicsAndAnimations(backupPos, backupRot);
             }
 
-            // Очищаем буферы LateUpdate, чтобы полностью отключить старый «цементный» патч
+            // Очищаем буферы старой системы
             DioramaState.ActiveDioramaPoses.Clear();
             DioramaState.CharacterTargetPositions.Clear();
             DioramaState.CharacterTargetRotations.Clear();
 
-            Plugin.Log.LogWarning("[Diorama Relax] Патч LateUpdate отключен. Включена изоляция физики.");
+            Plugin.Log.LogWarning("[Diorama Relax] Координаты принудительно выровнены по JSON. Старый LateUpdate отключен.");
         }
+
 
         private static string ExtractString(string line)
         {

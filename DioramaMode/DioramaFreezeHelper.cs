@@ -2,7 +2,7 @@
 
 namespace DioramaMode
 {
-    // === КОМПОНЕНТ ДЛЯ РЕАЛИЗАЦИИ МЕХАНИКИ STAY THAT WAY И БОРЬБЫ С ВСПЛЫТИЕМ ===
+    // === КОМПОНЕНТ ДЛЯ МЕХАНИКИ STAY THAT WAY И ИЗОЛЯЦИИ ВЫСОТЫ ===
     public class DioramaFreezeHelper : MonoBehaviour
     {
         private Animator targetAnimator;
@@ -12,6 +12,11 @@ namespace DioramaMode
         private bool originalRootMotion = false;
         private bool physicsDisabled = false;
 
+        // === ОБЪЯВЛЕНИЕ ПЕРЕМЕННЫХ ФИКСАЦИИ (ИСПРАВЛЕНИЕ ОШИБОК 2 и 3) ===
+        private Vector3 lockedPosition;
+        private Quaternion lockedRotation;
+        private bool isLocked = false;
+
         private void Awake()
         {
             targetAnimator = GetComponent<Animator>();
@@ -19,13 +24,18 @@ namespace DioramaMode
             physRigidbody = GetComponent<Rigidbody>();
         }
 
-        public void LockPhysicsAndAnimations()
+        public void LockPhysicsAndAnimations(Vector3 targetPos, Quaternion targetRot)
         {
-            // Фиксируем координаты, на которые нас поставил плагин, до того как физика движка успеет их сместить
-            Vector3 currentLockedPos = transform.position;
-            Quaternion currentLockedRot = transform.rotation;
+            // Принудительно возвращаем персонажа вниз на высоту из JSON
+            transform.position = targetPos;
+            transform.rotation = targetRot;
 
-            // === БАГФИКС 1: ОТКЛЮЧЕНИЕ ФИЗИЧЕСКОГО ВЫТАЛКИВАНИЯ ИЗ ПОЛА ===
+            // Запоминаем эту позицию для ежекадрового удержания
+            lockedPosition = targetPos;
+            lockedRotation = targetRot;
+            isLocked = true;
+
+            // Отключением стандартную физику
             if (charController != null && charController.enabled)
             {
                 charController.enabled = false;
@@ -33,31 +43,48 @@ namespace DioramaMode
             }
             if (physRigidbody != null)
             {
-                physRigidbody.isKinematic = true; // Отключаем гравитацию и коллизии Unity
+                physRigidbody.isKinematic = true;
                 physicsDisabled = true;
             }
 
-            // Принудительно возвращаем на исходную точку, предотвращая микро-рывок вверх
-            transform.position = currentLockedPos;
-            transform.rotation = currentLockedRot;
+            // Отключаем встроенные IK/Ground скрипты игры, которые могут тянуть ноги вверх
+            MonoBehaviour[] allScripts = GetComponents<MonoBehaviour>();
+            foreach (var script in allScripts)
+            {
+                if (script == null) continue;
+                string scriptName = script.GetType().Name.ToLower();
+                if (scriptName.Contains("ik") || scriptName.Contains("ground") || scriptName.Contains("snap"))
+                {
+                    script.enabled = false;
+                }
+            }
 
-            // Замораживаем Аниматор (speed = 0f)
+            // Замораживаем Аниматор
             if (targetAnimator != null)
             {
                 originalRootMotion = targetAnimator.applyRootMotion;
-
-                // ОТКЛЮЧАЕМ Root Motion, чтобы игра не двигала капсулу персонажа по своей воле
                 targetAnimator.applyRootMotion = false;
                 targetAnimator.speed = 0f;
                 targetAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
 
-            Plugin.Log.LogInfo($"[Diorama Freeze Helper] Физика и RootMotion для {gameObject.name} успешно заблокированы. Персонаж зафиксирован в полу.");
+            Plugin.Log.LogInfo($"[Diorama Блокатор] Физика заблокирована для {gameObject.name}. Координаты зафиксированы.");
         }
 
-        // Метод для вызова при закрытии меню, чтобы вернуть ИИ-компаньонкам свободу движения
+        // ЕЖЕКАДРОВЫЙ КОНТРОЛЬ ВЫСОТЫ
+        private void LateUpdate()
+        {
+            if (isLocked)
+            {
+                transform.position = lockedPosition;
+                transform.rotation = lockedRotation;
+            }
+        }
+
         public void Thaw()
         {
+            isLocked = false;
+
             if (targetAnimator != null)
             {
                 targetAnimator.applyRootMotion = originalRootMotion;
@@ -70,7 +97,19 @@ namespace DioramaMode
                 if (physRigidbody != null) physRigidbody.isKinematic = false;
             }
 
-            Plugin.Log.LogInfo($"[Diorama Freeze Helper] {gameObject.name} успешно возвращен в игровой цикл физики.");
+            // Включаем обратно все IK/Ground скрипты
+            MonoBehaviour[] allScripts = GetComponents<MonoBehaviour>();
+            foreach (var script in allScripts)
+            {
+                if (script == null) continue;
+                string scriptName = script.GetType().Name.ToLower();
+                if (scriptName.Contains("ik") || scriptName.Contains("ground") || scriptName.Contains("snap"))
+                {
+                    script.enabled = true;
+                }
+            }
+
+            Plugin.Log.LogInfo($"[Diorama Блокатор] Фиксация снята для {gameObject.name}.");
             UnityEngine.Object.Destroy(this);
         }
     }
