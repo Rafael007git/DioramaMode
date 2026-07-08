@@ -217,23 +217,44 @@ namespace DioramaMode
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
             Plugin.Log.LogWarning($"[Diorama] Автоматическая инъекция позы для {charName}... (Костей: {boneDict.Count})");
+
+            GameObject targetObj = GameObject.Find(charName);
+
             UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
             if (freePoseUI != null)
             {
                 Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
-                GameObject targetObj = GameObject.Find(charName);
                 if (targetObj != null)
                 {
                     freePoseUI.selectedCharacter = targetObj.transform;
                 }
+                // Игра инициализирует фоторежим и выталкивает персонажа вверх из пола
                 freePoseUI.LetRuntimeTransformRun();
                 freePoseUI.ToggleSelectors();
             }
+
+            // === ФИКС СДВИГА В МОМЕНТ ЗАГРУЗКИ ===
+            if (targetObj != null)
+            {
+                // Выводим лог для контроля геометрии
+                Plugin.Log.LogWarning($"[Diorama Высота] {charName}: В JSON записано Y={pos.y:F3}. Игра пыталась выставить Y={targetObj.transform.position.y:F3}. Принудительно возвращаем из JSON!");
+
+                // Нагло перезаписываем трансформ персонажа обратно на координаты из JSON,
+                // полностью аннулируя встроенное игровое выталкивание из пола/мебели
+                targetObj.transform.position = pos;
+                targetObj.transform.rotation = rot;
+            }
+            // =====================================
+
             DioramaState.CharacterTargetPositions[charName] = pos;
             DioramaState.CharacterTargetRotations[charName] = rot;
+
+            // Ваша структура буфера (Dictionary внутри Dictionary)
             DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
+
             Plugin.Log.LogInfo($"[Diorama] Персонаж {charName} успешно переведен в режим диорамы!");
         }
+
 
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
