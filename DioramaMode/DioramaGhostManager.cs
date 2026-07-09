@@ -135,7 +135,7 @@ namespace DioramaMode
                             else if (originalMatName.Contains("pussy"))
                             {
                                 // Угадайка: 18 и 19 скрываем (каналы), 20 оставляем (внешний силуэт)
-                                if (i == 18 || i == 19)
+                                if (i == 18 || i == 20)
                                 {
                                     ghostMaterialsArray[i] = invisibleMaterial;
                                 }
@@ -203,7 +203,7 @@ namespace DioramaMode
                                 }
                                 else if (originalMatName.Contains("pussy"))
                                 {
-                                    if (i == 18 || i == 19)
+                                    if (i == 18 || i == 20)
                                     {
                                         ghostMaterialsArray[i] = invisibleMaterial;
                                     }
