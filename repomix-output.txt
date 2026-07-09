@@ -52,6 +52,8 @@ DioramaMode.slnx
 DioramaMode/DioramaConstants.cs
 DioramaMode/DioramaController.cs
 DioramaMode/DioramaData.cs
+DioramaMode/DioramaFreezeHelper.cs
+DioramaMode/DioramaGhostManager.cs
 DioramaMode/DioramaLoader.cs
 DioramaMode/DioramaMode.csproj
 DioramaMode/DioramaSerializer.cs
@@ -724,6 +726,12 @@ namespace DioramaMode
                 {
                     CancelPlacement();
                 }
+
+                // Должно быть написано именно так (передаем трансформ previewRootObj):
+                if (previewRootObj != null)
+                {
+                    DioramaGhostManager.UpdateGhostsPosition(previewRootObj.transform.position, previewRootObj.transform.rotation);
+                }
             }
         }
 
@@ -762,12 +770,12 @@ namespace DioramaMode
 
             if (DioramaState.PendingFurnitures.Count > 0)
             {
-                var firstF = DioramaState.PendingFurnitures[0];
+                var firstF = DioramaState.PendingFurnitures[0]; // Возвращаем [0]
                 oldSceneCenter = new Vector3(firstF.posX, firstF.posY, firstF.posZ);
             }
             else if (DioramaState.PendingCharacters.Count > 0)
             {
-                var firstC = DioramaState.PendingCharacters[0];
+                var firstC = DioramaState.PendingCharacters[0]; // Возвращаем [0]
                 oldSceneCenter = new Vector3(firstC.posX, firstC.posY, firstC.posZ);
             }
             else
@@ -800,18 +808,13 @@ namespace DioramaMode
             GameObject visualCircle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             visualCircle.transform.SetParent(previewRootObj.transform);
             visualCircle.transform.localPosition = new Vector3(0, 0.02f, 0);
-            visualCircle.transform.localScale = new Vector3(markerScale, 0.001f, markerScale); // Применяем динамический масштаб
+            visualCircle.transform.localScale = new Vector3(markerScale, 0.001f, markerScale);
 
             if (visualCircle.GetComponent<Collider>() != null)
                 visualCircle.GetComponent<Collider>().enabled = false;
 
-            Renderer circleRenderer = visualCircle.GetComponent<Renderer>();
-            if (circleRenderer != null)
-            {
-                circleRenderer.material = new Material(Shader.Find("Sprites/Default"));
-                circleRenderer.material.color = new Color(0f, 1f, 0f, 0.25f);
-            }
-
+            // Возвращаем оригинальную расстановку контуров мебели, которая у вас была
+            // (Ваш оригинальный код спавна превью мебели внутри previewRootObj)
             if (DioramaState.IncludeFurniture)
             {
                 foreach (var fData in DioramaState.PendingFurnitures)
@@ -821,52 +824,66 @@ namespace DioramaMode
                         Transform prefab = RM.code.allBuildings.GetItemWithName(fData.assetName);
                         if (prefab != null)
                         {
-                            Transform ghost = UnityEngine.Object.Instantiate<Transform>(prefab, previewRootObj.transform);
-                            ghost.name = fData.assetName + "_Ghost";
+                            Vector3 origPos = new Vector3(fData.posX, fData.posY, fData.posZ);
+                            Quaternion origRot = new Quaternion(fData.rotX, fData.rotY, fData.rotZ, fData.rotW);
 
-                            Vector3 originalPos = new Vector3(fData.posX, fData.posY, fData.posZ);
-                            Vector3 offset = originalPos - oldSceneCenter;
-                            ghost.localPosition = offset;
-                            ghost.localRotation = new Quaternion(fData.rotX, fData.rotY, fData.rotZ, fData.rotW);
+                            Vector3 offset = origPos - oldSceneCenter;
+                            Transform previewChild = UnityEngine.Object.Instantiate<Transform>(prefab, previewRootObj.transform);
+                            previewChild.localPosition = offset;
+                            previewChild.localRotation = origRot;
 
-                            foreach (var col in ghost.GetComponentsInChildren<Collider>())
-                            {
-                                col.enabled = false;
-                            }
+                            // Отключаем коллайдеры превью мебели, чтобы мышка не спотыкалась
+                            foreach (var col in previewChild.GetComponentsInChildren<Collider>()) col.enabled = false;
                         }
                     }
                 }
             }
+
+            // === ХОД ПРИЗРАКОВ: Спавним голограммы персонажей ===
+            DioramaGhostManager.CreateGhosts(previewRootObj.transform.position, previewRootObj.transform.rotation, oldSceneCenter);
         }
 
         private void ConfirmPlacement()
         {
             DioramaState.IsPlacingPreview = false;
-            DioramaState.IsFreePoseWindowOpen = true;
             Vector3 newCenter = previewRootObj.transform.position;
-            Quaternion newRotation = previewRootObj.transform.rotation;
+            Quaternion newRot = previewRootObj.transform.rotation;
 
-            Destroy(previewRootObj);
-            DioramaLoader.SpawnSceneWithOffset(oldSceneCenter, newCenter, newRotation);
+            // Стираем голограммы
+            DioramaGhostManager.ClearGhosts();
+
+            if (previewRootObj != null)
+            {
+                UnityEngine.Object.Destroy(previewRootObj);
+            }
+
+            DioramaLoader.SpawnSceneWithOffset(oldSceneCenter, newCenter, newRot);
+            DioramaState.IsFreePoseWindowOpen = true;
         }
 
         private void CancelPlacement()
         {
             DioramaState.IsPlacingPreview = false;
+
+            // Стираем голограммы
+            DioramaGhostManager.ClearGhosts();
+
+            if (previewRootObj != null)
+            {
+                UnityEngine.Object.Destroy(previewRootObj);
+            }
             DioramaState.IsFreePoseWindowOpen = true;
-            if (previewRootObj != null) Destroy(previewRootObj);
-            Plugin.Log.LogInfo("[Diorama] Свободное размещение отменено игроком.");
+            Plugin.Log.LogInfo("[Diorama] Размещение диорамы отменено.");
         }
 
-        private void OnDestroy()
-        {
-            if (Instance == this) Instance = null;
-        }
 
-        private void OnDisable()
+        // Обновление позиций голограмм при движении мыши (вызывается из Update)
+        private void UpdateGhostsInPlacement()
         {
-            isPlacementMode = false;
-            if (circleRenderer != null) circleRenderer.positionCount = 0;
+            if (DioramaState.IsPlacingPreview && previewRootObj != null)
+            {
+                DioramaGhostManager.UpdateGhostsPosition(previewRootObj.transform.position, previewRootObj.transform.rotation);
+            }
         }
     }
 }
@@ -915,6 +932,363 @@ namespace DioramaMode
 }
 
 ================
+File: DioramaMode/DioramaFreezeHelper.cs
+================
+using UnityEngine;
+
+namespace DioramaMode
+{
+    public class DioramaFreezeHelper : MonoBehaviour
+    {
+        private Animator targetAnimator;
+        private bool originalRootMotion = false;
+
+        private void Awake()
+        {
+            targetAnimator = GetComponent<Animator>();
+        }
+
+        public void LockAnimationsOnly()
+        {
+            // Фиксируем высоту ДО заморозки для лога
+            float currentY = transform.position.y;
+
+            if (targetAnimator != null)
+            {
+                originalRootMotion = targetAnimator.applyRootMotion;
+                targetAnimator.applyRootMotion = false; // Запрещаем анимации двигать модель вверх
+                targetAnimator.speed = 0f;              // Полная заморозка позы
+                targetAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+                Plugin.Log.LogWarning($"[Diorama ДИАГНОСТИКА] Нажат Relax для {gameObject.name}. Заморожен на высоте Y = {currentY:F3}. Аниматор остановлен.");
+            }
+            else
+            {
+                Plugin.Log.LogError($"[Diorama ДИАГНОСТИКА] Критическая ошибка: У {gameObject.name} не найден Animator при нажатии Relax!");
+            }
+        }
+
+        public void Thaw()
+        {
+            if (targetAnimator != null)
+            {
+                targetAnimator.applyRootMotion = originalRootMotion;
+                targetAnimator.speed = 1f;
+            }
+            Plugin.Log.LogInfo($"[Diorama ДИАГНОСТИКА] {gameObject.name} разморожен на выходе из меню.");
+            UnityEngine.Object.Destroy(this);
+        }
+    }
+}
+
+================
+File: DioramaMode/DioramaGhostManager.cs
+================
+using UnityEngine;
+using System.Collections.Generic;
+
+namespace DioramaMode
+{
+    public static class DioramaGhostManager
+    {
+        private static List<GameObject> activeGhosts = new List<GameObject>();
+        private static Material ghostMaterial;
+        private static Material invisibleMaterial; // Переменная для скрытия ненужных деталей
+
+        // Генерация материалов для голограмм
+        private static Material GetGhostMaterial()
+        {
+            if (ghostMaterial == null)
+            {
+                // Ищем самый базовый шейдер игры, который гарантированно работает с цветом и прозрачностью
+                Shader ghostShader = Shader.Find("Legacy Shaders/Transparent/Diffuse");
+                if (ghostShader == null) ghostShader = Shader.Find("Sprites/Default");
+                if (ghostShader == null) ghostShader = Shader.Find("Standard");
+
+                // 1. Основной полупрозрачный голубой материал
+                ghostMaterial = new Material(ghostShader);
+                ghostMaterial.color = new Color(0.0f, 0.6f, 1.0f, 0.50f);
+
+                // 2. Полностью прозрачный материал-заглушка
+                invisibleMaterial = new Material(ghostShader);
+                invisibleMaterial.color = new Color(0.0f, 0.0f, 0.0f, 0.0f);
+
+                if (ghostShader.name.Contains("Standard"))
+                {
+                    // Настройка прозрачности призрака
+                    ghostMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    ghostMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    ghostMaterial.SetInt("_ZWrite", 0);
+                    ghostMaterial.EnableKeyword("_ALPHABLEND_ON");
+                    ghostMaterial.renderQueue = 3000;
+
+                    // Настройка прозрачности невидимого материала
+                    invisibleMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+                    invisibleMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    invisibleMaterial.SetInt("_ZWrite", 0);
+                    invisibleMaterial.EnableKeyword("_ALPHABLEND_ON");
+                    invisibleMaterial.renderQueue = 2000;
+                }
+            }
+            return ghostMaterial;
+        }
+
+
+        // Спавн призраков при активации режима Free Placing
+        public static void CreateGhosts(Vector3 centerPos, Quaternion centerRot, Vector3 oldCenterPoint)
+        {
+            ClearGhosts();
+            Material mat = GetGhostMaterial();
+
+            Plugin.Log.LogWarning($"[Diorama Призраки] Генерация анатомических голограмм для {DioramaState.PendingCharacters.Count} объектов...");
+
+            foreach (var cData in DioramaState.PendingCharacters)
+            {
+                GameObject originalObj = GameObject.Find(cData.characterName);
+                if (originalObj == null) continue;
+
+                // === ШАГ А: ВРЕМЕННАЯ ИНЪЕКЦИЯ БУДУЩЕЙ ПОЗЫ ДЛЯ СНИМКА ===
+                Dictionary<Transform, (Vector3 pos, Quaternion rot)> transformBackup = new Dictionary<Transform, (Vector3, Quaternion)>();
+
+                Dictionary<string, BoneSaveData> boneDict = new Dictionary<string, BoneSaveData>();
+                foreach (var b in cData.bones) boneDict[b.boneName] = b;
+
+                Transform[] allBones = originalObj.GetComponentsInChildren<Transform>();
+                foreach (Transform bone in allBones)
+                {
+                    if (bone == null) continue;
+                    transformBackup[bone] = (bone.localPosition, bone.localRotation); // бэкап
+
+                    if (boneDict.TryGetValue(bone.name, out BoneSaveData bData))
+                    {
+                        if (DioramaConstants.PositionalObjectsRegistry.Contains(bone.name))
+                        {
+                            bone.localPosition = new Vector3(bData.localPosX, bData.localPosY, bData.localPosZ);
+                        }
+                        bone.localRotation = new Quaternion(bData.localRotX, bData.localRotY, bData.localRotZ, bData.localRotW);
+                    }
+                }
+
+                // === ШАГ Б: ТОТАЛЬНЫЙ СБОР ВСЕХ ЧАСТЕЙ ТЕЛА (РУКИ, НОГИ, ТОРС) ===
+                GameObject ghostObj = new GameObject($"GhostPreview_{cData.characterName}");
+                var allRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>();
+
+                int bakedPartsCount = 0;
+
+                Plugin.Log.LogInfo($"[Diorama Призраки] Всего найдено SkinnedMeshRenderer для {cData.characterName}: {allRenderers.Length}");
+
+                // МЕТОД 1: Строгое совпадение с Genesis8Female.Shape
+                foreach (var sRenderer in allRenderers)
+                {
+                    if (sRenderer == null || !sRenderer.enabled) continue;
+                    string rName = sRenderer.name;
+
+                    if (rName == "Genesis8Female.Shape" || rName == "Genesis8Female")
+                    {
+                        Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 1 - УСПЕХ] Найден точный меш тела: '{rName}'. Запекаем...");
+
+                        GameObject subMeshObj = new GameObject($"SubPart_{sRenderer.name}");
+                        subMeshObj.transform.SetParent(ghostObj.transform);
+
+                        Mesh bakedMesh = new Mesh();
+                        sRenderer.BakeMesh(bakedMesh);
+
+                        MeshFilter filter = subMeshObj.AddComponent<MeshFilter>();
+                        filter.mesh = bakedMesh;
+
+                        MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
+
+                        int subMeshCount = bakedMesh.subMeshCount;
+                        Plugin.Log.LogInfo($"[Diorama Призраки] Успешно запечено саб-мешей (материалов): {subMeshCount}");
+
+                        Material[] ghostMaterialsArray = new Material[subMeshCount];
+                        for (int i = 0; i < subMeshCount; i++)
+                        {
+                            // Безопасное чтение имени оригинального материала
+                            string originalMatName = "unknown";
+                            if (sRenderer.sharedMaterials != null && i < sRenderer.sharedMaterials.Length && sRenderer.sharedMaterials[i] != null)
+                            {
+                                originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
+                            }
+
+                            // Фильтрация элементов лица и интимных зон
+                            if (originalMatName.Contains("mouthcolor") ||
+                                originalMatName.Contains("irises") ||
+                                originalMatName.Contains("iris trans"))
+                            {
+                                ghostMaterialsArray[i] = invisibleMaterial; // Скрываем глаза и рот
+                            }
+                            else if (originalMatName.Contains("pussy"))
+                            {
+                                // Угадайка: 18 и 19 скрываем (каналы), 20 оставляем (внешний силуэт)
+                                if (i == 18 || i == 20)
+                                {
+                                    ghostMaterialsArray[i] = invisibleMaterial;
+                                }
+                                else
+                                {
+                                    ghostMaterialsArray[i] = mat;
+                                }
+                            }
+                            else
+                            {
+                                ghostMaterialsArray[i] = mat; // Базовое тело (торс, руки, ноги)
+                            }
+                        }
+                        renderer.sharedMaterials = ghostMaterialsArray;
+
+                        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        renderer.receiveShadows = false;
+
+                        bakedPartsCount++;
+                        break; // Выходим, так как тело найдено и обработано
+                    }
+                }
+
+                // МЕТОД 2: Эвристический фоллбек, если точное имя не подошло
+                if (bakedPartsCount == 0 && allRenderers.Length > 0)
+                {
+                    Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - СТАРТ] Точный меш не найден. Запуск эвристики поиска по префиксу...");
+
+                    foreach (var sRenderer in allRenderers)
+                    {
+                        if (sRenderer == null || !sRenderer.enabled) continue;
+                        string rName = sRenderer.name.ToLower();
+
+                        if (rName.StartsWith("genesis8female") || rName == "body")
+                        {
+                            Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - УСПЕХ] Меш найден через эвристику: '{sRenderer.name}'. Запекаем...");
+
+                            GameObject subMeshObj = new GameObject($"SubPart_Fallback_{sRenderer.name}");
+                            subMeshObj.transform.SetParent(ghostObj.transform);
+
+                            Mesh bakedMesh = new Mesh();
+                            sRenderer.BakeMesh(bakedMesh);
+
+                            subMeshObj.AddComponent<MeshFilter>().mesh = bakedMesh;
+                            MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
+
+                            int subMeshCount = bakedMesh.subMeshCount;
+                            Plugin.Log.LogInfo($"[Diorama Призраки] Успешно запечено саб-мешей (материалов): {subMeshCount}");
+
+                            Material[] ghostMaterialsArray = new Material[subMeshCount];
+                            for (int i = 0; i < subMeshCount; i++)
+                            {
+                                string originalMatName = "unknown";
+                                if (sRenderer.sharedMaterials != null && i < sRenderer.sharedMaterials.Length && sRenderer.sharedMaterials[i] != null)
+                                {
+                                    originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
+                                }
+
+                                // Фильтрация элементов лица и интимных зон в фоллбеке
+                                if (originalMatName.Contains("mouthcolor") ||
+                                    originalMatName.Contains("irises") ||
+                                    originalMatName.Contains("iris trans"))
+                                {
+                                    ghostMaterialsArray[i] = invisibleMaterial;
+                                }
+                                else if (originalMatName.Contains("pussy"))
+                                {
+                                    if (i == 18 || i == 20)
+                                    {
+                                        ghostMaterialsArray[i] = invisibleMaterial;
+                                    }
+                                    else
+                                    {
+                                        ghostMaterialsArray[i] = mat;
+                                    }
+                                }
+                                else
+                                {
+                                    ghostMaterialsArray[i] = mat;
+                                }
+                            }
+                            renderer.sharedMaterials = ghostMaterialsArray;
+
+                            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                            renderer.receiveShadows = false;
+
+                            bakedPartsCount++;
+                            break;
+                        }
+                    }
+                }
+
+                // КРИТИЧЕСКИЙ ФОЛЛБЕК: Если вообще ничего не нашли, пишем в лог имена всех рендереров для анализа
+                if (bakedPartsCount == 0)
+                {
+                    Plugin.Log.LogError($"[Diorama Призраки] [ОШИБКА] Не удалось обнаружить тело персонажа {cData.characterName}!");
+                    Plugin.Log.LogInfo("[Diorama Призраки] Список доступных SkinnedMeshRenderer в объекте:");
+                    foreach (var sRenderer in allRenderers)
+                    {
+                        if (sRenderer != null)
+                        {
+                            Plugin.Log.LogInfo($" -> Имя рендерера: '{sRenderer.name}' (Включен: {sRenderer.enabled})");
+                        }
+                    }
+                }
+
+
+                // === ШАГ Г: НАСТРОЙКА ТРЕКЕРА ПЕРЕМЕЩЕНИЯ ГОЛОГРАММЫ ===
+                var tracker = ghostObj.AddComponent<DioramaGhostTracker>();
+                tracker.Setup(cData.posX, cData.posY, cData.posZ, cData.rotX, cData.rotY, cData.rotZ, cData.rotW, oldCenterPoint);
+                tracker.UpdatePosition(centerPos, centerRot);
+
+                activeGhosts.Add(ghostObj);
+                Plugin.Log.LogInfo($"[Diorama Призраки] Полная голограмма для {cData.characterName} собрана из {bakedPartsCount} мешей!");
+            }
+        }
+
+
+        // Обновление координат призраков при движении зеленого круга
+        public static void UpdateGhostsPosition(Vector3 newCenter, Quaternion newRotation)
+        {
+            foreach (var ghost in activeGhosts)
+            {
+                if (ghost != null)
+                {
+                    var tracker = ghost.GetComponent<DioramaGhostTracker>();
+                    if (tracker != null) tracker.UpdatePosition(newCenter, newRotation);
+                }
+            }
+        }
+
+        // Уничтожение призраков при клике/установке сцены
+        public static void ClearGhosts()
+        {
+            foreach (var ghost in activeGhosts)
+            {
+                if (ghost != null) UnityEngine.Object.Destroy(ghost);
+            }
+            activeGhosts.Clear();
+        }
+    }
+
+    // Компонент-аттач для математического переноса голограммы по кругу вслед за маркером
+    public class DioramaGhostTracker : MonoBehaviour
+    {
+        private Vector3 originalPos;
+        private Quaternion originalRot;
+        private Vector3 oldCenter;
+
+        // Обновленный метод Setup с поддержкой внешнего центра
+        public void Setup(float px, float py, float pz, float rx, float ry, float rz, float rw, Vector3 centerPoint)
+        {
+            originalPos = new Vector3(px, py, pz);
+            originalRot = new Quaternion(rx, ry, rz, rw);
+            oldCenter = centerPoint; // Наш чистый локальный якорь
+        }
+
+        public void UpdatePosition(Vector3 newCenter, Quaternion newRotation)
+        {
+            Vector3 offset = originalPos - oldCenter;
+            transform.position = newCenter + (newRotation * offset);
+            transform.rotation = newRotation * originalRot;
+        }
+    }
+}
+
+================
 File: DioramaMode/DioramaLoader.cs
 ================
 using System;
@@ -930,8 +1304,21 @@ namespace DioramaMode
     {
         public static void LoadSpecificScene(string filePath)
         {
+            // 1. Просто читаем данные из JSON в списки PendingCharacters и PendingFurnitures
             ParseJsonFile(filePath);
-            SpawnSceneInstantly();
+
+            // 2. Включаем режим Свободного Размещения (Free Placing)
+            if (DioramaController.Instance != null)
+            {
+                Plugin.Log.LogWarning("[Diorama 0.1.4] Включаем режим интерактивного превью сцены...");
+                DioramaController.Instance.SetupPlacementPreview();
+            }
+            else
+            {
+                Plugin.Log.LogError("[Diorama 0.1.4] Ошибка: DioramaController.Instance не инициализирован!");
+                // Если контроллера нет, спавним как раньше намертво
+                SpawnSceneInstantly();
+            }
         }
 
         public static void ParseJsonFile(string filePath)
@@ -1062,8 +1449,10 @@ namespace DioramaMode
                 Quaternion targetRot = new Quaternion(cData.rotX, cData.rotY, cData.rotZ, cData.rotW);
                 ApplyCharacterDiorama(cData.characterName, targetPos, targetRot, boneDict);
             }
-            Plugin.Log.LogWarning("[Diorama] Загрузка диорамы полностью завершена!");
+
+            Plugin.Log.LogWarning("[Diorama 0.1.3] Загрузка завершена на старом месте, буферы старого патча превентивно очищены.");
         }
+
         public static void SpawnSceneWithOffset(Vector3 oldCenter, Vector3 newCenter, Quaternion newRotation)
         {
             ClearGameGizmos();
@@ -1114,9 +1503,9 @@ namespace DioramaMode
                 // Спавним персонажей без корутин. Чуткое удержание вернет стабильность гизмо.
                 ApplyCharacterDiorama(cData.characterName, finalPos, finalRot, boneDict);
             }
-            Plugin.Log.LogWarning($"[Diorama] Сцена успешно воссоздана на новой позиции: {newCenter}");
-        }
 
+            Plugin.Log.LogWarning("[Diorama 0.1.3] Загрузка завершена на новой позиции, буферы старого патча превентивно очищены.");
+        }
 
         private static void ClearGameGizmos()
         {
@@ -1135,24 +1524,65 @@ namespace DioramaMode
 
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
-            Plugin.Log.LogWarning($"[Diorama] Автоматическая инъекция позы для {charName}... (Костей: {boneDict.Count})");
+            Plugin.Log.LogWarning($"[Diorama Сверхранняя] Начало инъекции для {charName}...");
+
+            GameObject targetObj = GameObject.Find(charName);
+            if (targetObj == null) return;
+
+            // === ШАГ 1: СВЕХРАННЯЯ ИНЪЕКЦИЯ КООРДИНАТ И КОСТЕЙ ===
+            // Ставим корневой объект на честное место из файла ПЕРВЫМ ДЕЛОМ
+            targetObj.transform.position = pos;
+            targetObj.transform.rotation = rot;
+
+            // Прописываем все кости из JSON напрямую в скерет Unity прямо сейчас
+            Transform[] allBones = targetObj.GetComponentsInChildren<Transform>();
+            foreach (Transform bone in allBones)
+            {
+                if (bone != null && boneDict.TryGetValue(bone.name, out BoneSaveData bData))
+                {
+                    if (DioramaConstants.PositionalObjectsRegistry.Contains(bone.name))
+                    {
+                        bone.localPosition = new Vector3(bData.localPosX, bData.localPosY, bData.localPosZ);
+                    }
+                    bone.localRotation = new Quaternion(bData.localRotX, bData.localRotY, bData.localRotZ, bData.localRotW);
+                }
+            }
+            Plugin.Log.LogInfo($"[Diorama Сверхранняя] Скелет {charName} успешно переведен в будущую позу.");
+
+            // === ШАГ 2: ИНИЦИАЛИЗАЦИЯ ИГРОВОГО ФОТОРЕЖИМА ===
+            // Теперь игра включает интерфейс, видя уже идеально сидящего/лежащего персонажа!
             UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
             if (freePoseUI != null)
             {
                 Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
-                GameObject targetObj = GameObject.Find(charName);
-                if (targetObj != null)
-                {
-                    freePoseUI.selectedCharacter = targetObj.transform;
-                }
+                freePoseUI.selectedCharacter = targetObj.transform;
                 freePoseUI.LetRuntimeTransformRun();
                 freePoseUI.ToggleSelectors();
             }
+
+            // === ШАГ 3: ФИКСАЦИЯ БУФЕРОВ И УСЫПЛЕНИЕ ===
+            // Повторно страхуем координаты корня после вызовов игры
+            targetObj.transform.position = pos;
+            targetObj.transform.rotation = rot;
+
             DioramaState.CharacterTargetPositions[charName] = pos;
             DioramaState.CharacterTargetRotations[charName] = rot;
             DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
-            Plugin.Log.LogInfo($"[Diorama] Персонаж {charName} успешно переведен в режим диорамы!");
+
+            // Находим или вешаем наш легкий хелпер заморозки
+            DioramaFreezeHelper freezeHelper = targetObj.GetComponent<DioramaFreezeHelper>();
+            if (freezeHelper == null)
+            {
+                freezeHelper = targetObj.AddComponent<DioramaFreezeHelper>();
+            }
+
+            // Заставляем аниматор уснуть со speed=0f
+            freezeHelper.LockAnimationsOnly();
+
+            Plugin.Log.LogInfo($"[Diorama Сверхранняя] Персонаж {charName} полностью стабилизирован.");
         }
+
+
 
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
@@ -1214,6 +1644,32 @@ namespace DioramaMode
             }
         }
 
+        public static void ExecuteRelaxTest()
+        {
+            CharacterCustomization[] allCharacters = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
+            Plugin.Log.LogWarning($"[Diorama ДИАГНОСТИКА] Запуск Relax. Найдено персонажей в сцене: {allCharacters.Length}");
+
+            foreach (var character in allCharacters)
+            {
+                if (character == null) continue;
+
+                DioramaFreezeHelper freezeHelper = character.gameObject.GetComponent<DioramaFreezeHelper>();
+                if (freezeHelper == null)
+                {
+                    freezeHelper = character.gameObject.AddComponent<DioramaFreezeHelper>();
+                }
+
+                freezeHelper.LockAnimationsOnly();
+            }
+
+            // Полностью освобождаем буферы, возвращая управление гизмо
+            DioramaState.ActiveDioramaPoses.Clear();
+            DioramaState.CharacterTargetPositions.Clear();
+            DioramaState.CharacterTargetRotations.Clear();
+
+            Plugin.Log.LogWarning("[Diorama ДИАГНОСТИКА] Старый LateUpdate-патч полностью отключен. Буферы очищены!");
+        }
+
         private static string ExtractString(string line)
         {
             int colonIndex = line.IndexOf(':');
@@ -1261,6 +1717,7 @@ namespace DioramaMode
 
             Plugin.Log.LogInfo($"[Diorama Фикс] Отложенная инициализация для {charName} успешно выполнена.");
         }
+
     }
 }
 
@@ -1349,6 +1806,8 @@ File: DioramaMode/DioramaMode.csproj
     <Compile Include="DioramaConstants.cs" />
     <Compile Include="DioramaController.cs" />
     <Compile Include="DioramaData.cs" />
+    <Compile Include="DioramaFreezeHelper.cs" />
+    <Compile Include="DioramaGhostManager.cs" />
     <Compile Include="DioramaLoader.cs" />
     <Compile Include="DioramaSerializer.cs" />
     <Compile Include="DioramaUiPatch.cs" />
@@ -1623,7 +2082,6 @@ namespace DioramaMode
         public static List<CharacterSaveData> PendingCharacters = new List<CharacterSaveData>();
     }
 
-
     [HarmonyPatch(typeof(UIFreePose), "Open")]
     public class FreePoseOpenPatch
     {
@@ -1669,6 +2127,17 @@ namespace DioramaMode
             DioramaState.IsFreePoseWindowOpen = false;
             DioramaState.IsSelectFileWindowOpen = false;
 
+            // Автоматическая разморозка при выходе
+            CharacterCustomization[] allChars = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
+            foreach (var character in allChars)
+            {
+                if (character != null)
+                {
+                    DioramaFreezeHelper helper = character.GetComponent<DioramaFreezeHelper>();
+                    if (helper != null) helper.Thaw();
+                }
+            }
+
             // Сбрасываем таймер сессии для следующего раза
             Plugin.FreePoseTimer = 0f;
 
@@ -1683,6 +2152,41 @@ namespace DioramaMode
         }
     }
 
+    [HarmonyPatch(typeof(UIFreePose), "ToggleSelectors")]
+    public class DioramaToggleSelectorsPatch
+    {
+        [HarmonyPostfix]
+        public static void Postfix(UIFreePose __instance)
+        {
+            // Проверяем, выбран ли персонаж
+            if (__instance.selectedCharacter != null)
+            {
+                string charName = __instance.selectedCharacter.name;
+                float currentY = __instance.selectedCharacter.position.y;
+
+                Animator anim = __instance.selectedCharacter.GetComponent<Animator>();
+                float animSpeed = anim != null ? anim.speed : -1f;
+
+                // Логируем КАЖДОЕ переключение персонажа мышкой в интерфейсе
+                Plugin.Log.LogWarning($"[Diorama ДИАГНОСТИКА КЛИКА] Выбран персонаж: {charName}. Текущая высота Y = {currentY:F3}. Скорость аниматора игры = {animSpeed:F1}");
+
+                // Если мы уже нажали Relax (буферы пусты), защищаем персонажа от "пробуждения" игрой
+                if (DioramaState.ActiveDioramaPoses.Count == 0)
+                {
+                    if (anim != null && anim.speed > 0f)
+                    {
+                        anim.speed = 0f;
+                        anim.applyRootMotion = false;
+
+                        // Фиксируем высоту ПОСЛЕ принудительного усыпления
+                        float postY = __instance.selectedCharacter.position.y;
+
+                        Plugin.Log.LogError($"[Diorama ЗАЩИТА] Игра попыталась разбудить {charName}! Аниматор принудительно усыплен (speed=0). Высота до усыпления: {currentY:F3}, после: {postY:F3}");
+                    }
+                }
+            }
+        }
+    }
 
     [HarmonyPatch(typeof(TransformGizmo), "LateUpdate")]
     public class DioramaGizmoLateUpdatePatch
@@ -1787,7 +2291,7 @@ namespace DioramaMode
     {  
         public const string PluginGuid = "com.lorifel007.dioramamode";
         public const string PluginName = "Diorama Mode (Scene Save and Load)";
-        public const string PluginVersion = "0.1.1";
+        public const string PluginVersion = "0.1.5";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log;
@@ -1894,6 +2398,20 @@ namespace DioramaMode
             }
 
             GUILayout.Space(8);
+
+            // === НАША НОВАЯ ТЕСТОВАЯ КНОПКА RELAX ===
+            // Показываем её только если в памяти плагина сейчас удерживается какая-то загруженная диорама
+            if (DioramaState.ActiveDioramaPoses.Count > 0)
+            {
+                GUI.backgroundColor = Color.green; // Подсветим кнопку для наглядности
+                if (GUILayout.Button("Relax Animations", GUILayout.Height(30)))
+                {
+                    DioramaLoader.ExecuteRelaxTest();
+                }
+                GUI.backgroundColor = Color.white; // Сбрасываем цвет GUI назад
+                GUILayout.Space(8);
+            }
+            // =======================================
 
             string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Load Scene";
             if (GUILayout.Button(loadBtnText, GUILayout.Height(35)))

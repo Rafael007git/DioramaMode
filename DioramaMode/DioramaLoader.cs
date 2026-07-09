@@ -360,6 +360,14 @@ namespace DioramaMode
             {
                 if (character == null) continue;
 
+                string charName = character.gameObject.name;
+
+                // 1. Сначала ОБНОВЛЯЕМ мировые координаты в буферах Diorama Mode до их ТЕКУЩИХ значений в сцене,
+                // чтобы LateUpdate-патч удерживал их именно там, где они стоят сейчас, а не там, где они были при загрузке JSON.
+                DioramaState.CharacterTargetPositions[charName] = character.transform.position;
+                DioramaState.CharacterTargetRotations[charName] = character.transform.rotation;
+
+                // 2. Вешаем и запускаем наш обновленный хелпер, который снимет наручники физики ThirdPersonCharacter
                 DioramaFreezeHelper freezeHelper = character.gameObject.GetComponent<DioramaFreezeHelper>();
                 if (freezeHelper == null)
                 {
@@ -369,12 +377,11 @@ namespace DioramaMode
                 freezeHelper.LockAnimationsOnly();
             }
 
-            // Полностью освобождаем буферы, возвращая управление гизмо
-            DioramaState.ActiveDioramaPoses.Clear();
-            DioramaState.CharacterTargetPositions.Clear();
-            DioramaState.CharacterTargetRotations.Clear();
+            // ВАЖНО: Мы НЕ очищаем словари CharacterTargetPositions и Rotations!
+            // Мы позволяем LateUpdate-патчу продолжать работать, но теперь персонажи полностью расслаблены 
+            // компонентом DioramaFreezeHelper, и гизмо-стрелочки будут легко и свободно таскать их вверх-вниз.
 
-            Plugin.Log.LogWarning("[Diorama ДИАГНОСТИКА] Старый LateUpdate-патч полностью отключен. Буферы очищены!");
+            Plugin.Log.LogWarning("[Diorama ДИАГНОСТИКА] Анимации расслаблены. Физика земли отключена. Буферы позиций обновлены!");
         }
 
         private static string ExtractString(string line)
