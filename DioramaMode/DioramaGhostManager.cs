@@ -7,8 +7,9 @@ namespace DioramaMode
     {
         private static List<GameObject> activeGhosts = new List<GameObject>();
         private static Material ghostMaterial;
+        private static Material invisibleMaterial; // Переменная для скрытия ненужных деталей
 
-        // Генерация полупрозрачного голубого материала
+        // Генерация материалов для голограмм
         private static Material GetGhostMaterial()
         {
             if (ghostMaterial == null)
@@ -18,17 +19,29 @@ namespace DioramaMode
                 if (ghostShader == null) ghostShader = Shader.Find("Sprites/Default");
                 if (ghostShader == null) ghostShader = Shader.Find("Standard");
 
+                // 1. Основной полупрозрачный голубой материал
                 ghostMaterial = new Material(ghostShader);
-                // Яркий полупрозрачный голубой цвет
                 ghostMaterial.color = new Color(0.0f, 0.6f, 1.0f, 0.50f);
+
+                // 2. Полностью прозрачный материал-заглушка
+                invisibleMaterial = new Material(ghostShader);
+                invisibleMaterial.color = new Color(0.0f, 0.0f, 0.0f, 0.0f);
 
                 if (ghostShader.name.Contains("Standard"))
                 {
+                    // Настройка прозрачности призрака
                     ghostMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
                     ghostMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
                     ghostMaterial.SetInt("_ZWrite", 0);
                     ghostMaterial.EnableKeyword("_ALPHABLEND_ON");
                     ghostMaterial.renderQueue = 3000;
+
+                    // Настройка прозрачности невидимого материала
+                    invisibleMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+                    invisibleMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    invisibleMaterial.SetInt("_ZWrite", 0);
+                    invisibleMaterial.EnableKeyword("_ALPHABLEND_ON");
+                    invisibleMaterial.renderQueue = 2000;
                 }
             }
             return ghostMaterial;
@@ -49,14 +62,11 @@ namespace DioramaMode
                 if (originalObj == null) continue;
 
                 // === ШАГ А: ВРЕМЕННАЯ ИНЪЕКЦИЯ БУДУЩЕЙ ПОЗЫ ДЛЯ СНИМКА ===
-                // Запоминаем текущие локальные трансформации, чтобы вернуть их назад через секунду
                 Dictionary<Transform, (Vector3 pos, Quaternion rot)> transformBackup = new Dictionary<Transform, (Vector3, Quaternion)>();
 
-                // Создаем быстрый словарь костей из JSON
                 Dictionary<string, BoneSaveData> boneDict = new Dictionary<string, BoneSaveData>();
                 foreach (var b in cData.bones) boneDict[b.boneName] = b;
 
-                // Проходим по скелету и временно выставляем будущую позу из файла JSON
                 Transform[] allBones = originalObj.GetComponentsInChildren<Transform>();
                 foreach (Transform bone in allBones)
                 {
@@ -108,7 +118,36 @@ namespace DioramaMode
                         Material[] ghostMaterialsArray = new Material[subMeshCount];
                         for (int i = 0; i < subMeshCount; i++)
                         {
-                            ghostMaterialsArray[i] = mat;
+                            // Безопасное чтение имени оригинального материала
+                            string originalMatName = "unknown";
+                            if (sRenderer.sharedMaterials != null && i < sRenderer.sharedMaterials.Length && sRenderer.sharedMaterials[i] != null)
+                            {
+                                originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
+                            }
+
+                            // Фильтрация элементов лица и интимных зон
+                            if (originalMatName.Contains("mouthcolor") ||
+                                originalMatName.Contains("irises") ||
+                                originalMatName.Contains("iris trans"))
+                            {
+                                ghostMaterialsArray[i] = invisibleMaterial; // Скрываем глаза и рот
+                            }
+                            else if (originalMatName.Contains("pussy"))
+                            {
+                                // Угадайка: 18 и 19 скрываем (каналы), 20 оставляем (внешний силуэт)
+                                if (i == 18 || i == 19)
+                                {
+                                    ghostMaterialsArray[i] = invisibleMaterial;
+                                }
+                                else
+                                {
+                                    ghostMaterialsArray[i] = mat;
+                                }
+                            }
+                            else
+                            {
+                                ghostMaterialsArray[i] = mat; // Базовое тело (торс, руки, ноги)
+                            }
                         }
                         renderer.sharedMaterials = ghostMaterialsArray;
 
@@ -116,7 +155,7 @@ namespace DioramaMode
                         renderer.receiveShadows = false;
 
                         bakedPartsCount++;
-                        break; // Выходим, так как тело найдено
+                        break; // Выходим, так как тело найдено и обработано
                     }
                 }
 
@@ -147,7 +186,37 @@ namespace DioramaMode
                             Plugin.Log.LogInfo($"[Diorama Призраки] Успешно запечено саб-мешей (материалов): {subMeshCount}");
 
                             Material[] ghostMaterialsArray = new Material[subMeshCount];
-                            for (int i = 0; i < ghostMaterialsArray.Length; i++) ghostMaterialsArray[i] = mat;
+                            for (int i = 0; i < subMeshCount; i++)
+                            {
+                                string originalMatName = "unknown";
+                                if (sRenderer.sharedMaterials != null && i < sRenderer.sharedMaterials.Length && sRenderer.sharedMaterials[i] != null)
+                                {
+                                    originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
+                                }
+
+                                // Фильтрация элементов лица и интимных зон в фоллбеке
+                                if (originalMatName.Contains("mouthcolor") ||
+                                    originalMatName.Contains("irises") ||
+                                    originalMatName.Contains("iris trans"))
+                                {
+                                    ghostMaterialsArray[i] = invisibleMaterial;
+                                }
+                                else if (originalMatName.Contains("pussy"))
+                                {
+                                    if (i == 18 || i == 19)
+                                    {
+                                        ghostMaterialsArray[i] = invisibleMaterial;
+                                    }
+                                    else
+                                    {
+                                        ghostMaterialsArray[i] = mat;
+                                    }
+                                }
+                                else
+                                {
+                                    ghostMaterialsArray[i] = mat;
+                                }
+                            }
                             renderer.sharedMaterials = ghostMaterialsArray;
 
                             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -231,5 +300,5 @@ namespace DioramaMode
             transform.rotation = newRotation * originalRot;
         }
     }
-
 }
+
