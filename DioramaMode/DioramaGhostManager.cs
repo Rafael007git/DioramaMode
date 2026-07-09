@@ -41,49 +41,100 @@ namespace DioramaMode
             ClearGhosts();
             Material mat = GetGhostMaterial();
 
-            Plugin.Log.LogWarning($"[Diorama Призраки] Создание голограмм для {DioramaState.PendingCharacters.Count} персонажей...");
+            Plugin.Log.LogWarning($"[Diorama Призраки] Генерация анатомических голограмм для {DioramaState.PendingCharacters.Count} объектов...");
 
             foreach (var cData in DioramaState.PendingCharacters)
             {
                 GameObject originalObj = GameObject.Find(cData.characterName);
                 if (originalObj == null) continue;
 
-                SkinnedMeshRenderer bodyRenderer = null;
-                var allRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>();
+                // === ШАГ А: ВРЕМЕННАЯ ИНЪЕКЦИЯ БУДУЩЕЙ ПОЗЫ ДЛЯ СНИМКА ===
+                // Запоминаем текущие локальные трансформации, чтобы вернуть их назад через секунду
+                Dictionary<Transform, (Vector3 pos, Quaternion rot)> transformBackup = new Dictionary<Transform, (Vector3, Quaternion)>();
 
-                foreach (var r in allRenderers)
+                // Создаем быстрый словарь костей из JSON
+                Dictionary<string, BoneSaveData> boneDict = new Dictionary<string, BoneSaveData>();
+                foreach (var b in cData.bones) boneDict[b.boneName] = b;
+
+                // Проходим по скелету и временно выставляем будущую позу из файла JSON
+                Transform[] allBones = originalObj.GetComponentsInChildren<Transform>();
+                foreach (Transform bone in allBones)
                 {
-                    string rName = r.name.ToLower();
-                    if ((rName.Contains("body") || rName.Contains("nude") || rName.Contains("skin") || rName.Contains("base"))
-                        && !rName.Contains("cloth") && !rName.Contains("hair") && !rName.Contains("armor") && !rName.Contains("pant"))
+                    if (bone == null) continue;
+                    transformBackup[bone] = (bone.localPosition, bone.localRotation); // бэкап
+
+                    if (boneDict.TryGetValue(bone.name, out BoneSaveData bData))
                     {
-                        bodyRenderer = r;
-                        break;
+                        if (DioramaConstants.PositionalObjectsRegistry.Contains(bone.name))
+                        {
+                            bone.localPosition = new Vector3(bData.localPosX, bData.localPosY, bData.localPosZ);
+                        }
+                        bone.localRotation = new Quaternion(bData.localRotX, bData.localRotY, bData.localRotZ, bData.localRotW);
                     }
                 }
 
-                if (bodyRenderer == null && allRenderers.Length > 0) bodyRenderer = allRenderers[0];
-                if (bodyRenderer == null) continue;
-
+                // === ШАГ Б: ТОТАЛЬНЫЙ СБОР ВСЕХ ЧАСТЕЙ ТЕЛА (РУКИ, НОГИ, ТОРС) ===
                 GameObject ghostObj = new GameObject($"GhostPreview_{cData.characterName}");
+                var allRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>();
 
-                Mesh bakedMesh = new Mesh();
-                bodyRenderer.BakeMesh(bakedMesh);
+                int bakedPartsCount = 0;
+                foreach (var sRenderer in allRenderers)
+                {
+                    if (sRenderer == null || !sRenderer.enabled) continue;
+                    string rName = sRenderer.name.ToLower();
 
-                MeshFilter filter = ghostObj.AddComponent<MeshFilter>();
-                filter.mesh = bakedMesh;
+                    // Собираем всё, что относится к коже и телу, включая саб-меши рук и ног
+                    // Игнорируем только тяжелые волосы и объемную внешнюю одежду, чтобы силуэт остался чистым
+                    if (rName.Contains("body") || rName.Contains("nude") || rName.Contains("skin") ||
+                        rName.Contains("arm") || rName.Contains("leg") || rName.Contains("hand") || rName.Contains("foot"))
+                    {
+                        // Создаем дочерний объект под конкретную часть тела
+                        GameObject subMeshObj = new GameObject($"SubPart_{sRenderer.name}");
+                        subMeshObj.transform.SetParent(ghostObj.transform);
 
-                MeshRenderer renderer = ghostObj.AddComponent<MeshRenderer>();
-                renderer.sharedMaterial = mat;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
+                        Mesh bakedMesh = new Mesh();
+                        sRenderer.BakeMesh(bakedMesh); // Снимок запечет точную позу из JSON!
 
+                        MeshFilter filter = subMeshObj.AddComponent<MeshFilter>();
+                        filter.mesh = bakedMesh;
+
+                        MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
+                        renderer.sharedMaterial = mat;
+                        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        renderer.receiveShadows = false;
+
+                        bakedPartsCount++;
+                    }
+                }
+
+                // Если вдруг по ключевым словам ничего не набралось, берем первый попавшийся крупный меш
+                if (bakedPartsCount == 0 && allRenderers.Length > 0)
+                {
+                    GameObject subMeshObj = new GameObject("Default_SubPart");
+                    subMeshObj.transform.SetParent(ghostObj.transform);
+                    Mesh bakedMesh = new Mesh();
+                    allRenderers[0].BakeMesh(bakedMesh);
+                    subMeshObj.AddComponent<MeshFilter>().mesh = bakedMesh;
+                    subMeshObj.AddComponent<MeshRenderer>().sharedMaterial = mat;
+                }
+
+                // === ШАГ В: МГНОВЕННЫЙ ОТКАТ СКЕЛЕТА НАЗАД В ИГРУ ===
+                foreach (var kp in transformBackup)
+                {
+                    if (kp.Key != null)
+                    {
+                        kp.Key.localPosition = kp.Value.pos;
+                        kp.Key.localRotation = kp.Value.rot;
+                    }
+                }
+
+                // === ШАГ Г: НАСТРОЙКА ТРЕКЕРА ПЕРЕМЕЩЕНИЯ ГОЛОГРАММЫ ===
                 var tracker = ghostObj.AddComponent<DioramaGhostTracker>();
-                // Передаем старый центр напрямую сюда!
                 tracker.Setup(cData.posX, cData.posY, cData.posZ, cData.rotX, cData.rotY, cData.rotZ, cData.rotW, oldCenterPoint);
-
                 tracker.UpdatePosition(centerPos, centerRot);
+
                 activeGhosts.Add(ghostObj);
+                Plugin.Log.LogInfo($"[Diorama Призраки] Полная голограмма для {cData.characterName} собрана из {bakedPartsCount} мешей!");
             }
         }
 
