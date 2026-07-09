@@ -143,80 +143,12 @@ namespace DioramaMode
         [HarmonyPostfix]
         public static void Postfix()
         {
-            if (!DioramaState.IsFreePoseWindowOpen || DioramaState.ActiveDioramaPoses.Count == 0) return;
-
-            // 1. Находим игровой интерфейс свободных поз
-            UIFreePose freePoseUI = Object.FindObjectOfType<UIFreePose>();
-            Transform selectedCharTransform = null;
-            if (freePoseUI != null)
-            {
-                // Считываем, какого персонажа сейчас выделил игрок для редактирования
-                selectedCharTransform = freePoseUI.selectedCharacter;
-            }
-
-            GameObject[] allObjects = Object.FindObjectsOfType<GameObject>();
-
-            foreach (GameObject obj in allObjects)
-            {
-                if (obj == null || obj.GetComponent<CharacterCustomization>() == null) continue;
-
-                string charName = obj.name;
-
-                // === КРИТИЧЕСКИЙ ФИКС: Пропускаем удержание позы, если персонаж сейчас РЕДАКТИРУЕТСЯ ===
-                if (selectedCharTransform != null && selectedCharTransform == obj.transform)
-                {
-                    // Игрок крутит кости этого суккуба прямо сейчас! 
-                    // Не мешаем ему и пропускаем жесткое удержание позы для этого кадра.
-                    continue;
-                }
-
-                // Для всех остальных (невыделенных) персонажей продолжаем удерживать диораму
-                if (DioramaState.CharacterTargetPositions.TryGetValue(charName, out Vector3 targetPos))
-                {
-                    obj.transform.position = targetPos;
-                }
-                if (DioramaState.CharacterTargetRotations.TryGetValue(charName, out Quaternion targetRot))
-                {
-                    obj.transform.rotation = targetRot;
-                }
-
-                if (DioramaState.ActiveDioramaPoses.TryGetValue(charName, out Dictionary<string, BoneSaveData> boneDict))
-                {
-                    ApplyBonesRecursivelyLate(obj.transform, boneDict);
-                }
-            }
+            // ВРЕМЕННАЯ ЗАГЛУШКА ДЛЯ БУДУЩИХ ФУНКЦИЙ СХРАНЕНИЯ (ВЕРСИЯ 0.2.0+)
+            // Сейчас метод просто возвращает управление, не мешая левитации персонажей,
+            // так как буферы позиций очищаются сразу при спавне.
+            return;
         }
-
-        private static void ApplyBonesRecursivelyLate(Transform currentTransform, Dictionary<string, BoneSaveData> boneDict)
-        {
-            if (currentTransform == null) return;
-
-            string name = currentTransform.name;
-
-            if (boneDict.ContainsKey(name))
-            {
-                BoneSaveData b = boneDict[name];
-
-                // Используем наш особый раздел из справочника костей!
-                if (DioramaConstants.PositionalObjectsRegistry.Contains(name))
-                {
-                    // Для таза и огоньков света восстанавливаем И позицию, И поворот
-                    currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
-                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
-                }
-                else
-                {
-                    // Для всех остальных биологических костей скелета восстанавливаем только поворот
-                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
-                }
-            }
-
-            for (int i = 0; i < currentTransform.childCount; i++)
-            {
-                ApplyBonesRecursivelyLate(currentTransform.GetChild(i), boneDict);
-            }
-        }
-
     }
+
 
 }
