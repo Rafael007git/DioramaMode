@@ -78,55 +78,101 @@ namespace DioramaMode
                 var allRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>();
 
                 int bakedPartsCount = 0;
+
+                Plugin.Log.LogInfo($"[Diorama Призраки] Всего найдено SkinnedMeshRenderer для {cData.characterName}: {allRenderers.Length}");
+
+                // МЕТОД 1: Строгое совпадение с Genesis8Female.Shape
                 foreach (var sRenderer in allRenderers)
                 {
                     if (sRenderer == null || !sRenderer.enabled) continue;
-                    string rName = sRenderer.name.ToLower();
+                    string rName = sRenderer.name;
 
-                    // Собираем всё, что относится к коже и телу, включая саб-меши рук и ног
-                    // Игнорируем только тяжелые волосы и объемную внешнюю одежду, чтобы силуэт остался чистым
-                    if (rName.Contains("body") || rName.Contains("nude") || rName.Contains("skin") ||
-                        rName.Contains("arm") || rName.Contains("leg") || rName.Contains("hand") || rName.Contains("foot"))
+                    if (rName == "Genesis8Female.Shape" || rName == "Genesis8Female")
                     {
-                        // Создаем дочерний объект под конкретную часть тела
+                        Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 1 - УСПЕХ] Найден точный меш тела: '{rName}'. Запекаем...");
+
                         GameObject subMeshObj = new GameObject($"SubPart_{sRenderer.name}");
                         subMeshObj.transform.SetParent(ghostObj.transform);
 
                         Mesh bakedMesh = new Mesh();
-                        sRenderer.BakeMesh(bakedMesh); // Снимок запечет точную позу из JSON!
+                        sRenderer.BakeMesh(bakedMesh);
 
                         MeshFilter filter = subMeshObj.AddComponent<MeshFilter>();
                         filter.mesh = bakedMesh;
 
                         MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
-                        renderer.sharedMaterial = mat;
+
+                        int subMeshCount = bakedMesh.subMeshCount;
+                        Plugin.Log.LogInfo($"[Diorama Призраки] Успешно запечено саб-мешей (материалов): {subMeshCount}");
+
+                        Material[] ghostMaterialsArray = new Material[subMeshCount];
+                        for (int i = 0; i < subMeshCount; i++)
+                        {
+                            ghostMaterialsArray[i] = mat;
+                        }
+                        renderer.sharedMaterials = ghostMaterialsArray;
+
                         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         renderer.receiveShadows = false;
 
                         bakedPartsCount++;
+                        break; // Выходим, так как тело найдено
                     }
                 }
 
-                // Если вдруг по ключевым словам ничего не набралось, берем первый попавшийся крупный меш
+                // МЕТОД 2: Эвристический фоллбек, если точное имя не подошло
                 if (bakedPartsCount == 0 && allRenderers.Length > 0)
                 {
-                    GameObject subMeshObj = new GameObject("Default_SubPart");
-                    subMeshObj.transform.SetParent(ghostObj.transform);
-                    Mesh bakedMesh = new Mesh();
-                    allRenderers[0].BakeMesh(bakedMesh);
-                    subMeshObj.AddComponent<MeshFilter>().mesh = bakedMesh;
-                    subMeshObj.AddComponent<MeshRenderer>().sharedMaterial = mat;
-                }
+                    Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - СТАРТ] Точный меш не найден. Запуск эвристики поиска по префиксу...");
 
-                // === ШАГ В: МГНОВЕННЫЙ ОТКАТ СКЕЛЕТА НАЗАД В ИГРУ ===
-                foreach (var kp in transformBackup)
-                {
-                    if (kp.Key != null)
+                    foreach (var sRenderer in allRenderers)
                     {
-                        kp.Key.localPosition = kp.Value.pos;
-                        kp.Key.localRotation = kp.Value.rot;
+                        if (sRenderer == null || !sRenderer.enabled) continue;
+                        string rName = sRenderer.name.ToLower();
+
+                        if (rName.StartsWith("genesis8female") || rName == "body")
+                        {
+                            Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - УСПЕХ] Меш найден через эвристику: '{sRenderer.name}'. Запекаем...");
+
+                            GameObject subMeshObj = new GameObject($"SubPart_Fallback_{sRenderer.name}");
+                            subMeshObj.transform.SetParent(ghostObj.transform);
+
+                            Mesh bakedMesh = new Mesh();
+                            sRenderer.BakeMesh(bakedMesh);
+
+                            subMeshObj.AddComponent<MeshFilter>().mesh = bakedMesh;
+                            MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
+
+                            int subMeshCount = bakedMesh.subMeshCount;
+                            Plugin.Log.LogInfo($"[Diorama Призраки] Успешно запечено саб-мешей (материалов): {subMeshCount}");
+
+                            Material[] ghostMaterialsArray = new Material[subMeshCount];
+                            for (int i = 0; i < ghostMaterialsArray.Length; i++) ghostMaterialsArray[i] = mat;
+                            renderer.sharedMaterials = ghostMaterialsArray;
+
+                            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                            renderer.receiveShadows = false;
+
+                            bakedPartsCount++;
+                            break;
+                        }
                     }
                 }
+
+                // КРИТИЧЕСКИЙ ФОЛЛБЕК: Если вообще ничего не нашли, пишем в лог имена всех рендереров для анализа
+                if (bakedPartsCount == 0)
+                {
+                    Plugin.Log.LogError($"[Diorama Призраки] [ОШИБКА] Не удалось обнаружить тело персонажа {cData.characterName}!");
+                    Plugin.Log.LogInfo("[Diorama Призраки] Список доступных SkinnedMeshRenderer в объекте:");
+                    foreach (var sRenderer in allRenderers)
+                    {
+                        if (sRenderer != null)
+                        {
+                            Plugin.Log.LogInfo($" -> Имя рендерера: '{sRenderer.name}' (Включен: {sRenderer.enabled})");
+                        }
+                    }
+                }
+
 
                 // === ШАГ Г: НАСТРОЙКА ТРЕКЕРА ПЕРЕМЕЩЕНИЯ ГОЛОГРАММЫ ===
                 var tracker = ghostObj.AddComponent<DioramaGhostTracker>();
