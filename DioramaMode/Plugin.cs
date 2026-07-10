@@ -57,7 +57,7 @@ namespace DioramaMode
             DioramaState.WindowRect = new Rect(Screen.width - 240, startY, 220, 150);
 
             // Окно выбора файлов (385х420) — открывается строго под главным с небольшим отступом влево (так как оно шире)
-            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 150 + 10, 385, 420);
+            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 190, 385, 420);
 
             Log.LogInfo($"{PluginName} успешно инициализирован!");
 
@@ -86,7 +86,7 @@ namespace DioramaMode
             if (DioramaState.IsFreePoseWindowOpen)
             {
                 // Динамически меняем высоту окна: если защита взведена — 205f под кнопку, если нет — 150f
-                float windowHeight = Plugin.IsProtectionArmed ? 205f : 150f;
+                float windowHeight = Plugin.IsProtectionArmed ? 190f : 150f;
                 DioramaState.WindowRect = new Rect(DioramaState.WindowRect.x, DioramaState.WindowRect.y, 220f, windowHeight);
 
                 DioramaState.WindowRect = GUI.Window(888, DioramaState.WindowRect, DrawMainDioramaWindow, "Diorama Mode v0.2.0");
@@ -145,7 +145,7 @@ namespace DioramaMode
 
                 // Подсвечиваем кнопку выхода солидным красным цветом
                 GUI.backgroundColor = Color.red;
-                if (GUILayout.Button("Safe Exit to Game", GUILayout.Height(35)))
+                if (GUILayout.Button("Exit Free Pose Mode", GUILayout.Height(35)))
                 {
                     GUI.backgroundColor = Color.white; // Сразу сбрасываем цвет обратно
                     GUI.FocusWindow(-1); // Снимаем фокус окон Unity
