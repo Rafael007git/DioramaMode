@@ -97,7 +97,7 @@ namespace DioramaMode
                     if (sRenderer == null || !sRenderer.enabled) continue;
                     string rName = sRenderer.name;
 
-                    if (rName == "Genesis8Female.Shape" || rName == "Genesis8Female")
+                    if (rName == "Genesis8Female.Shape" || rName == "Genesis8Female" || rName == "Genesis8Male.Shape" || rName == "Genesis8Male")
                     {
                         Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 1 - УСПЕХ] Найден точный меш тела: '{rName}'. Запекаем...");
 
@@ -169,7 +169,7 @@ namespace DioramaMode
                         if (sRenderer == null || !sRenderer.enabled) continue;
                         string rName = sRenderer.name.ToLower();
 
-                        if (rName.StartsWith("genesis8female") || rName == "body")
+                        if (rName.StartsWith("genesis8female") || rName.StartsWith("genesis8male") || rName == "body")
                         {
                             Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - УСПЕХ] Меш найден через эвристику: '{sRenderer.name}'. Запекаем...");
 
