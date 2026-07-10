@@ -80,78 +80,90 @@ namespace DioramaMode
             }
         }
 
-        private void OnGUI()
+        void OnGUI()
         {
+            // 1. Отрисовка монолитного окна Диорамы (Save/Load + Safe Exit кнопка в подвале)
             if (DioramaState.IsFreePoseWindowOpen)
             {
-                // Заменили GUILayout.Window на GUI.Window для корректного перетаскивания и фиксированных размеров Rect
-                DioramaState.WindowRect = GUI.Window(999, DioramaState.WindowRect, DrawDioramaWindow, "Diorama Mode");
+                // Динамически меняем высоту окна: если защита взведена — 205f под кнопку, если нет — 150f
+                float windowHeight = Plugin.IsProtectionArmed ? 205f : 150f;
+                DioramaState.WindowRect = new Rect(DioramaState.WindowRect.x, DioramaState.WindowRect.y, 220f, windowHeight);
 
-                if (DioramaState.IsSelectFileWindowOpen)
-                {
-                    DioramaState.FileWindowRect = GUI.Window(998, DioramaState.FileWindowRect, DrawFileSelectionWindow, "Select Diorama Scene");
-                }
+                DioramaState.WindowRect = GUI.Window(888, DioramaState.WindowRect, DrawMainDioramaWindow, "Diorama Mode v0.2.0");
             }
 
-            if (Plugin.IsEscWarningOpen)
+            // 2. Отрисовка окна выбора сохраненных файлов
+            if (DioramaState.IsSelectFileWindowOpen)
             {
-                DioramaState.EscWarningRect = GUI.Window(999, DioramaState.EscWarningRect, DrawEscWarningWindow, "Diorama Session Controller");
+                DioramaState.FileWindowRect = GUI.Window(889, DioramaState.FileWindowRect, DrawFileSelectionWindow, "Select Diorama File");
             }
-
         }
 
 
         private void DrawMainDioramaWindow(int windowID)
         {
-            // 1. Стандартные кнопки сохранения и загрузки сцены из версии 0.2.0
-            if (GUI.Button(new Rect(10, 25, 200, 30), "Save Current Scene"))
+            // 3. Блокировка кликов сквозь главное окно (Оригинальная защита 0.2.0)
+            if (DioramaState.WindowRect.Contains(Event.current.mousePosition))
             {
-                if (DioramaController.Instance != null) DioramaController.Instance.SaveCurrentScene();
-            }
-
-            if (GUI.Button(new Rect(10, 60, 200, 30), "Load Scene..."))
-            {
-                DioramaState.AvailableFiles.Clear();
-                string saveDir = Path.Combine(BepInEx.Paths.GameRootPath, "DioramaSaves");
-                if (Directory.Exists(saveDir))
+                GUI.BringWindowToFront(windowID);
+                if (Event.current.type == EventType.MouseDown || Event.current.type == EventType.MouseUp)
                 {
-                    string[] files = Directory.GetFiles(saveDir, "*.json");
-                    foreach (var file in files) DioramaState.AvailableFiles.Add(Path.GetFileNameWithoutExtension(file));
+                    Event.current.Use();
                 }
-                DioramaState.IsSelectFileWindowOpen = !DioramaState.IsSelectFileWindowOpen;
             }
 
-            // 2. Галочки настроек спавна
-            DioramaState.IncludeFurniture = GUI.Toggle(new Rect(15, 100, 190, 20), DioramaState.IncludeFurniture, " Include Furniture");
-            DioramaState.FreePlacement = GUI.Toggle(new Rect(15, 125, 190, 20), DioramaState.FreePlacement, " Free Placement (Ghost)");
+            GUI.DragWindow(new Rect(0, 0, 220, 20));
+            GUILayout.Space(10);
 
-            // 3. ПРЕВРАЩАЕМ В ФИЧУ: Кнопка безопасного выхода внутри этого же окна!
-            // Если прошло 10 секунд и защита взведена — выводим кнопку Safe Exit прямо в подвал окна
+            // Оригинальная кнопка сохранения сцены
+            if (GUILayout.Button("Save Scene", GUILayout.Height(35)))
+            {
+                if (DioramaController.Instance != null)
+                {
+                    DioramaController.Instance.StartSceneSaveMode();
+                }
+            }
+
+            GUILayout.Space(8);
+
+            // Оригинальная кнопка загрузки со сменой текста и обновлением списка файлов
+            string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Load Scene";
+            if (GUILayout.Button(loadBtnText, GUILayout.Height(35)))
+            {
+                DioramaState.IsSelectFileWindowOpen = !DioramaState.IsSelectFileWindowOpen;
+                if (DioramaState.IsSelectFileWindowOpen)
+                {
+                    RefreshSaveFilesList();
+                }
+            }
+
+            // === ПРЕВРАЩАЕМ В ФИЧУ: Монолитная кнопка безопасного выхода в подвале окна ===
+            // Если сессия длится больше 10 секунд и триггер защиты взведен в Update()
             if (Plugin.IsProtectionArmed)
             {
-                // Слегка подсвечиваем кнопку красным для стиля
+                GUILayout.Space(12);
+
+                // Подсвечиваем кнопку выхода солидным красным цветом
                 GUI.backgroundColor = Color.red;
-                if (GUI.Button(new Rect(10, 155, 200, 35), "Safe Exit to Game"))
+                if (GUILayout.Button("Safe Exit to Game", GUILayout.Height(35)))
                 {
-                    GUI.backgroundColor = Color.white;
-                    GUI.FocusWindow(-1);
+                    GUI.backgroundColor = Color.white; // Сразу сбрасываем цвет обратно
+                    GUI.FocusWindow(-1); // Снимаем фокус окон Unity
 
                     if (Global.code != null && Global.code.uiFreePose != null)
                     {
-                        // Полностью обезоруживаем триггер защиты, чтобы патч ввода пропустил программный Close()
+                        // Полностью обезоруживаем триггер защиты, чтобы наш патч ввода в DioramaUiPatch пропустил программный Close()
                         Plugin.IsProtectionArmed = false;
                         Plugin.FreePoseTimer = 0f;
 
                         Global.code.uiFreePose.Close();
-                        Plugin.Log.LogInfo("[Diorama Фича] Safe Exit нажат. Режим Free Pose успешно закрывается.");
+                        Log.LogInfo("[Diorama Фича] Safe Exit нажат. Монолитная панель успешно закрывает режим.");
                     }
                 }
-                GUI.backgroundColor = Color.white; // Сброс цвета
+                GUI.backgroundColor = Color.white; // Гарантированный дефолтный сброс цвета
             }
-
-            // Позволяет перетаскивать окно мышкой
-            GUI.DragWindow(new Rect(0, 0, 10000, 20));
         }
+
 
         private void DrawFileSelectionWindow(int windowID)
         {
