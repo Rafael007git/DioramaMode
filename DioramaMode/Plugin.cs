@@ -101,54 +101,56 @@ namespace DioramaMode
         }
 
 
-        private void DrawDioramaWindow(int windowID)
+        private void DrawMainDioramaWindow(int windowID)
         {
-            // 3. Блокировка кликов сквозь главное окно
-            if (DioramaState.WindowRect.Contains(Event.current.mousePosition))
+            // 1. Стандартные кнопки сохранения и загрузки сцены из версии 0.2.0
+            if (GUI.Button(new Rect(10, 25, 200, 30), "Save Current Scene"))
             {
-                GUI.BringWindowToFront(windowID);
-                if (Event.current.type == EventType.MouseDown || Event.current.type == EventType.MouseUp)
-                {
-                    Event.current.Use();
-                }
+                if (DioramaController.Instance != null) DioramaController.Instance.SaveCurrentScene();
             }
 
-            GUI.DragWindow(new Rect(0, 0, 220, 20));
-            GUILayout.Space(10);
-
-            if (GUILayout.Button("Save Scene", GUILayout.Height(35)))
+            if (GUI.Button(new Rect(10, 60, 200, 30), "Load Scene..."))
             {
-                if (DioramaController.Instance != null)
+                DioramaState.AvailableFiles.Clear();
+                string saveDir = Path.Combine(BepInEx.Paths.GameRootPath, "DioramaSaves");
+                if (Directory.Exists(saveDir))
                 {
-                    DioramaController.Instance.StartSceneSaveMode();
+                    string[] files = Directory.GetFiles(saveDir, "*.json");
+                    foreach (var file in files) DioramaState.AvailableFiles.Add(Path.GetFileNameWithoutExtension(file));
                 }
-            }
-
-            GUILayout.Space(8);
-
-            // === НАША НОВАЯ ТЕСТОВАЯ КНОПКА RELAX ===
-            // Показываем её только если в памяти плагина сейчас удерживается какая-то загруженная диорама
-            if (DioramaState.ActiveDioramaPoses.Count > 0)
-            {
-                GUI.backgroundColor = Color.green; // Подсветим кнопку для наглядности
-                if (GUILayout.Button("Relax Animations", GUILayout.Height(30)))
-                {
-                    DioramaLoader.ExecuteRelaxTest();
-                }
-                GUI.backgroundColor = Color.white; // Сбрасываем цвет GUI назад
-                GUILayout.Space(8);
-            }
-            // =======================================
-
-            string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Load Scene";
-            if (GUILayout.Button(loadBtnText, GUILayout.Height(35)))
-            {
                 DioramaState.IsSelectFileWindowOpen = !DioramaState.IsSelectFileWindowOpen;
-                if (DioramaState.IsSelectFileWindowOpen)
-                {
-                    RefreshSaveFilesList();
-                }
             }
+
+            // 2. Галочки настроек спавна
+            DioramaState.IncludeFurniture = GUI.Toggle(new Rect(15, 100, 190, 20), DioramaState.IncludeFurniture, " Include Furniture");
+            DioramaState.FreePlacement = GUI.Toggle(new Rect(15, 125, 190, 20), DioramaState.FreePlacement, " Free Placement (Ghost)");
+
+            // 3. ПРЕВРАЩАЕМ В ФИЧУ: Кнопка безопасного выхода внутри этого же окна!
+            // Если прошло 10 секунд и защита взведена — выводим кнопку Safe Exit прямо в подвал окна
+            if (Plugin.IsProtectionArmed)
+            {
+                // Слегка подсвечиваем кнопку красным для стиля
+                GUI.backgroundColor = Color.red;
+                if (GUI.Button(new Rect(10, 155, 200, 35), "Safe Exit to Game"))
+                {
+                    GUI.backgroundColor = Color.white;
+                    GUI.FocusWindow(-1);
+
+                    if (Global.code != null && Global.code.uiFreePose != null)
+                    {
+                        // Полностью обезоруживаем триггер защиты, чтобы патч ввода пропустил программный Close()
+                        Plugin.IsProtectionArmed = false;
+                        Plugin.FreePoseTimer = 0f;
+
+                        Global.code.uiFreePose.Close();
+                        Plugin.Log.LogInfo("[Diorama Фича] Safe Exit нажат. Режим Free Pose успешно закрывается.");
+                    }
+                }
+                GUI.backgroundColor = Color.white; // Сброс цвета
+            }
+
+            // Позволяет перетаскивать окно мышкой
+            GUI.DragWindow(new Rect(0, 0, 10000, 20));
         }
 
         private void DrawFileSelectionWindow(int windowID)
@@ -248,46 +250,6 @@ namespace DioramaMode
             GUILayout.EndScrollView();
         }
 
-        private void DrawEscWarningWindow(int windowID)
-        {
-            // Текст нашей официальной фичи контроля сессии
-            GUI.Label(new Rect(20, 30, 250, 45), "Diorama Session is Active.\nTo protect your poses, physical ESC is locked.");
-
-            // ================= КНОПКА БЕЗОПАСНОГО ВЫХОДА =================
-            GUI.backgroundColor = Color.red; // Красивый красный цвет для кнопки выхода
-            if (GUI.Button(new Rect(20, 85, 110, 35), "Safe Exit"))
-            {
-                Plugin.IsEscWarningOpen = false;
-                GUI.backgroundColor = Color.white; // Сбрасываем цвет обратно
-                GUI.FocusWindow(-1); // Снимаем фокус с окон Unity
-
-                // Используем быстрый глобальный синглтон игры для закрытия режима
-                if (Global.code != null && Global.code.uiFreePose != null)
-                {
-                    // Полностью обезоруживаем защиту, чтобы наш патч ввода пропустил этот программный Close()
-                    Plugin.IsProtectionArmed = false;
-                    Plugin.FreePoseTimer = 0f;
-
-                    Global.code.uiFreePose.Close();
-                    Plugin.Log.LogInfo("[Diorama GUI] Игрок нажал Safe Exit. Сцена успешно разгружается.");
-                }
-            }
-
-            // ================= КНОПКА ВОЗВРАТА К РЕДАКТИРОВАНИЮ =================
-            GUI.backgroundColor = Color.green; // Зеленый цвет для продолжения работы
-            if (GUI.Button(new Rect(150, 85, 110, 35), "Keep Editing"))
-            {
-                Plugin.IsEscWarningOpen = false; // Просто скрываем панель управления, триггер защиты остается активен!
-                GUI.backgroundColor = Color.white;
-                GUI.FocusWindow(-1);
-
-                Plugin.Log.LogInfo("[Diorama GUI] Игрок выбрал Keep Editing. Панель скрыта, защита начеку.");
-            }
-            GUI.backgroundColor = Color.white; // Гарантированный сброс цвета для остальных окон мода
-
-            // Позволяет перетаскивать окно мышкой за верхнюю панель
-            GUI.DragWindow(new Rect(0, 0, 10000, 20));
-        }
 
         private void RefreshSaveFilesList()
         {

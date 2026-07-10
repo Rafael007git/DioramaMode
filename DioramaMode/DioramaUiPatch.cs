@@ -40,13 +40,8 @@ namespace DioramaMode
         {
             DioramaState.IsFreePoseWindowOpen = true;
             Plugin.FreePoseTimer = 0f;
-            Plugin.IsEscWarningOpen = false;
-            Plugin.IsProtectionArmed = false; // Сброс триггера защиты для новой сессии
-
-            // СЮДА БОЛЬШЕ НЕ ДОБАВЛЯЕМ создание DioramaUiManager! 
-            // Родной интерфейс подхватится сам из Plugin.cs через OnGUI()
-
-            Plugin.Log.LogInfo("[Diorama] Режим Free Pose открыт. Защита перезапущена.");
+            Plugin.IsProtectionArmed = false; // Сброс триггера для новой сессии
+            Plugin.Log.LogInfo("[Diorama] Режим Free Pose открыт. Монолитная защита готова.");
         }
     }
 
@@ -56,25 +51,14 @@ namespace DioramaMode
         [HarmonyPrefix]
         public static bool Prefix(UIFreePose __instance)
         {
-            // Если окно предупреждения открыто и игрок принимает решение в GUI — блокируем Close() игры
-            if (Plugin.IsEscWarningOpen)
-            {
-                return false;
-            }
-
             // === ОСОЗНАННЫЙ ВЫХОД ===
-            // СЮДА БОЛЬШЕ НЕ ДОБАВЛЯЕМ уничтожение DioramaUiManager!
-
-            // Чистая финализация буферов из стабильной версии 0.2.0
             DioramaState.ActiveDioramaPoses.Clear();
             DioramaState.CharacterTargetPositions.Clear();
             DioramaState.CharacterTargetRotations.Clear();
-            Plugin.Log.LogInfo("[Diorama] Оперативная память LateUpdate-буферов успешно очищена при выходе.");
 
             DioramaState.IsFreePoseWindowOpen = false;
             DioramaState.IsSelectFileWindowOpen = false;
 
-            // Разморозка персонажей через Хелпер
             CharacterCustomization[] allChars = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
             foreach (var character in allChars)
             {
@@ -92,31 +76,24 @@ namespace DioramaMode
                 DioramaController.Instance.enabled = false;
                 DioramaController.Instance.enabled = true;
             }
-            Plugin.Log.LogInfo("[Diorama] Режим Free Pose успешно закрыт.");
-
-            return true; // Разрешаем оригинальному Close() игры выполниться штатно
+            Plugin.Log.LogInfo("[Diorama] Режим Free Pose успешно закрыт через монолитное окно.");
+            return true;
         }
     }
 
-    // === АБСОЛЮТНЫЙ РУБЕЖ: КРАЖА КЛАВИШИ ESC У ДВИЖКА GAME ===
+    // === КРАЖА КЛАВИШИ ESC У ИГРЫ ===
     [HarmonyPatch(typeof(Input), "GetKeyDown", new Type[] { typeof(KeyCode) })]
     public class UnityInputInterceptorPatch
     {
         [HarmonyPrefix]
         public static bool Prefix(KeyCode key, ref bool __result)
         {
-            // Если игрок жмет Escape, режим активен и защита была взведена в Update()
+            // Если игрок жмет Escape, а защита уже взведена — просто полностью игнорируем нажатие!
             if (key == KeyCode.Escape && DioramaState.IsFreePoseWindowOpen && Plugin.IsProtectionArmed)
             {
-                if (!Plugin.IsEscWarningOpen)
-                {
-                    Plugin.IsEscWarningOpen = true;
-                    Plugin.Log.LogWarning($"[Diorama Защита] Клавиша Esc успешно перехвачена! Открываем окно.");
-                }
-
-                // ОБМАНЫВАЕМ ИГРУ: Говорим оригинальному коду игры, что Esc не нажимался
+                // Игра никогда не узнает о нажатии Esc, интерфейс не дернется, позы в абсолютной безопасности.
                 __result = false;
-                return false; // Полностью блокируем стандартную обработку GetKeyDown в Unity для этого кадра
+                return false;
             }
             return true;
         }
