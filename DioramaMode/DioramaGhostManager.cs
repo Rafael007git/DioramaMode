@@ -158,61 +158,6 @@ namespace DioramaMode
                     }
                 }
 
-                // ================= МЕТОД 2: ЭВРИСТИЧЕСКИЙ ЖЕНСКИЙ ФОЛЛБЕК ПО ПРЕФИКСУ =================
-                if (bakedPartsCount == 0 && allRenderers.Length > 0)
-                {
-                    foreach (var sRenderer in allRenderers)
-                    {
-                        if (sRenderer == null || !sRenderer.enabled) continue;
-                        string rName = sRenderer.name.ToLower();
-
-                        if (rName.StartsWith("genesis8female") || rName == "body")
-                        {
-                            Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - ДЕВУШКИ] Меш найден через префикс: '{sRenderer.name}'. Запекаем...");
-
-                            GameObject subMeshObj = new GameObject($"SubPart_Fallback_{sRenderer.name}");
-                            subMeshObj.transform.SetParent(ghostObj.transform);
-
-                            Mesh bakedMesh = new Mesh();
-                            sRenderer.BakeMesh(bakedMesh);
-
-                            subMeshObj.AddComponent<MeshFilter>().mesh = bakedMesh;
-                            MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
-
-                            int subMeshCount = bakedMesh.subMeshCount;
-                            Material[] ghostMaterialsArray = new Material[subMeshCount];
-                            for (int i = 0; i < subMeshCount; i++)
-                            {
-                                string originalMatName = "unknown";
-                                if (sRenderer.sharedMaterials != null && i < sRenderer.sharedMaterials.Length && sRenderer.sharedMaterials[i] != null)
-                                {
-                                    originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
-                                }
-
-                                if (originalMatName.Contains("mouthcolor") || originalMatName.Contains("irises") || originalMatName.Contains("iris trans"))
-                                {
-                                    ghostMaterialsArray[i] = invisibleMaterial;
-                                }
-                                else if (originalMatName.Contains("pussy"))
-                                {
-                                    if (i == 18 || i == 20) ghostMaterialsArray[i] = invisibleMaterial;
-                                    else ghostMaterialsArray[i] = mat;
-                                }
-                                else
-                                {
-                                    ghostMaterialsArray[i] = mat;
-                                }
-                            }
-                            renderer.sharedMaterials = ghostMaterialsArray;
-                            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                            renderer.receiveShadows = false;
-
-                            bakedPartsCount++;
-                            break; // Успешно запекли, выходим
-                        }
-                    }
-                }
-
                 // ================= МЕТОД 3: МУЖСКОЙ ПУТЬ / ВСЕЯДНЫЙ ФОЛЛБЕК (ДЛЯ ИНКУБА) =================
                 // Если ни точный женский меш, ни префиксы не подошли — значит перед нами кастомный мужской персонаж!
                 if (bakedPartsCount == 0 && allRenderers.Length > 0)
