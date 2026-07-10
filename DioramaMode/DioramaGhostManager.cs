@@ -1,5 +1,6 @@
-﻿using UnityEngine;
+﻿using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace DioramaMode
 {
@@ -61,6 +62,19 @@ namespace DioramaMode
                 GameObject originalObj = GameObject.Find(cData.characterName);
                 if (originalObj == null) continue;
 
+
+                // === ТОТАЛЬНЫЙ СКАНЕР МЕШЕЙ ДЛЯ ДИАГНОСТИКИ ===
+                Plugin.Log.LogWarning($"[Diorama Сканер] Проверяем объект персонажа: '{cData.characterName}'");
+                var diagnosticRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                foreach (var renderer in diagnosticRenderers)
+                {
+                    if (renderer != null)
+                    {
+                        Plugin.Log.LogInfo($" -> Найдена сетка: '{renderer.name}' | Enabled: {renderer.enabled} | GameObject: {renderer.gameObject.name}");
+                    }
+                }
+
+
                 // === ШАГ А: ВРЕМЕННАЯ ИНЪЕКЦИЯ БУДУЩЕЙ ПОЗЫ ДЛЯ СНИМКА ===
                 Dictionary<Transform, (Vector3 pos, Quaternion rot)> transformBackup = new Dictionary<Transform, (Vector3, Quaternion)>();
 
@@ -85,21 +99,20 @@ namespace DioramaMode
 
                 // === ШАГ Б: ТОТАЛЬНЫЙ СБОР ВСЕХ ЧАСТЕЙ ТЕЛА (РУКИ, НОГИ, ТОРС) ===
                 GameObject ghostObj = new GameObject($"GhostPreview_{cData.characterName}");
-                var allRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>();
-
+                var allRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 int bakedPartsCount = 0;
 
                 Plugin.Log.LogInfo($"[Diorama Призраки] Всего найдено SkinnedMeshRenderer для {cData.characterName}: {allRenderers.Length}");
 
-                // МЕТОД 1: Строгое совпадение с Genesis8Female.Shape
+                // ================= МЕТОД 1: СТРОГОЕ СОВПАДЕНИЕ С GENESIS8FEMALE (ДЛЯ ДЕВУШЕК) =================
                 foreach (var sRenderer in allRenderers)
                 {
                     if (sRenderer == null || !sRenderer.enabled) continue;
                     string rName = sRenderer.name;
 
-                    if (rName == "Genesis8Female.Shape" || rName == "Genesis8Female" || rName == "Genesis8Male.Shape" || rName == "Genesis8Male")
+                    if (rName == "Genesis8Female.Shape" || rName == "Genesis8Female")
                     {
-                        Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 1 - УСПЕХ] Найден точный меш тела: '{rName}'. Запекаем...");
+                        Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 1 - ДЕВУШКИ] Найден точный женский меш: '{rName}'. Запекаем...");
 
                         GameObject subMeshObj = new GameObject($"SubPart_{sRenderer.name}");
                         subMeshObj.transform.SetParent(ghostObj.transform);
@@ -113,65 +126,49 @@ namespace DioramaMode
                         MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
 
                         int subMeshCount = bakedMesh.subMeshCount;
-                        Plugin.Log.LogInfo($"[Diorama Призраки] Успешно запечено саб-мешей (материалов): {subMeshCount}");
-
                         Material[] ghostMaterialsArray = new Material[subMeshCount];
                         for (int i = 0; i < subMeshCount; i++)
                         {
-                            // Безопасное чтение имени оригинального материала
                             string originalMatName = "unknown";
                             if (sRenderer.sharedMaterials != null && i < sRenderer.sharedMaterials.Length && sRenderer.sharedMaterials[i] != null)
                             {
                                 originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
                             }
 
-                            // Фильтрация элементов лица и интимных зон
-                            if (originalMatName.Contains("mouthcolor") ||
-                                originalMatName.Contains("irises") ||
-                                originalMatName.Contains("iris trans"))
+                            if (originalMatName.Contains("mouthcolor") || originalMatName.Contains("irises") || originalMatName.Contains("iris trans"))
                             {
-                                ghostMaterialsArray[i] = invisibleMaterial; // Скрываем глаза и рот
+                                ghostMaterialsArray[i] = invisibleMaterial;
                             }
                             else if (originalMatName.Contains("pussy"))
                             {
-                                // Угадайка: 18 и 19 скрываем (каналы), 20 оставляем (внешний силуэт)
-                                if (i == 18 || i == 20)
-                                {
-                                    ghostMaterialsArray[i] = invisibleMaterial;
-                                }
-                                else
-                                {
-                                    ghostMaterialsArray[i] = mat;
-                                }
+                                if (i == 18 || i == 20) ghostMaterialsArray[i] = invisibleMaterial;
+                                else ghostMaterialsArray[i] = mat;
                             }
                             else
                             {
-                                ghostMaterialsArray[i] = mat; // Базовое тело (торс, руки, ноги)
+                                ghostMaterialsArray[i] = mat;
                             }
                         }
                         renderer.sharedMaterials = ghostMaterialsArray;
-
                         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         renderer.receiveShadows = false;
 
                         bakedPartsCount++;
-                        break; // Выходим, так как тело найдено и обработано
+                        break; // Успешно запекли девушку, выходим из цикла
                     }
                 }
 
-                // МЕТОД 2: Эвристический фоллбек, если точное имя не подошло
+                // ================= МЕТОД 2: ЭВРИСТИЧЕСКИЙ ЖЕНСКИЙ ФОЛЛБЕК ПО ПРЕФИКСУ =================
                 if (bakedPartsCount == 0 && allRenderers.Length > 0)
                 {
-                    Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - СТАРТ] Точный меш не найден. Запуск эвристики поиска по префиксу...");
-
                     foreach (var sRenderer in allRenderers)
                     {
                         if (sRenderer == null || !sRenderer.enabled) continue;
                         string rName = sRenderer.name.ToLower();
 
-                        if (rName.StartsWith("genesis8female") || rName.StartsWith("genesis8male") || rName == "body")
+                        if (rName.StartsWith("genesis8female") || rName == "body")
                         {
-                            Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - УСПЕХ] Меш найден через эвристику: '{sRenderer.name}'. Запекаем...");
+                            Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - ДЕВУШКИ] Меш найден через префикс: '{sRenderer.name}'. Запекаем...");
 
                             GameObject subMeshObj = new GameObject($"SubPart_Fallback_{sRenderer.name}");
                             subMeshObj.transform.SetParent(ghostObj.transform);
@@ -183,8 +180,6 @@ namespace DioramaMode
                             MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
 
                             int subMeshCount = bakedMesh.subMeshCount;
-                            Plugin.Log.LogInfo($"[Diorama Призраки] Успешно запечено саб-мешей (материалов): {subMeshCount}");
-
                             Material[] ghostMaterialsArray = new Material[subMeshCount];
                             for (int i = 0; i < subMeshCount; i++)
                             {
@@ -194,23 +189,14 @@ namespace DioramaMode
                                     originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
                                 }
 
-                                // Фильтрация элементов лица и интимных зон в фоллбеке
-                                if (originalMatName.Contains("mouthcolor") ||
-                                    originalMatName.Contains("irises") ||
-                                    originalMatName.Contains("iris trans"))
+                                if (originalMatName.Contains("mouthcolor") || originalMatName.Contains("irises") || originalMatName.Contains("iris trans"))
                                 {
                                     ghostMaterialsArray[i] = invisibleMaterial;
                                 }
                                 else if (originalMatName.Contains("pussy"))
                                 {
-                                    if (i == 18 || i == 20)
-                                    {
-                                        ghostMaterialsArray[i] = invisibleMaterial;
-                                    }
-                                    else
-                                    {
-                                        ghostMaterialsArray[i] = mat;
-                                    }
+                                    if (i == 18 || i == 20) ghostMaterialsArray[i] = invisibleMaterial;
+                                    else ghostMaterialsArray[i] = mat;
                                 }
                                 else
                                 {
@@ -218,26 +204,73 @@ namespace DioramaMode
                                 }
                             }
                             renderer.sharedMaterials = ghostMaterialsArray;
-
                             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                             renderer.receiveShadows = false;
 
                             bakedPartsCount++;
-                            break;
+                            break; // Успешно запекли, выходим
                         }
                     }
                 }
 
-                // КРИТИЧЕСКИЙ ФОЛЛБЕК: Если вообще ничего не нашли, пишем в лог имена всех рендереров для анализа
-                if (bakedPartsCount == 0)
+                // ================= МЕТОД 3: МУЖСКОЙ ПУТЬ / ВСЕЯДНЫЙ ФОЛЛБЕК (ДЛЯ ИНКУБА) =================
+                // Если ни точный женский меш, ни префиксы не подошли — значит перед нами кастомный мужской персонаж!
+                if (bakedPartsCount == 0 && allRenderers.Length > 0)
                 {
-                    Plugin.Log.LogError($"[Diorama Призраки] [ОШИБКА] Не удалось обнаружить тело персонажа {cData.characterName}!");
-                    Plugin.Log.LogInfo("[Diorama Призраки] Список доступных SkinnedMeshRenderer в объекте:");
+                    Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 3 - МУЖСКОЙ ПУТЬ] Женское тело не найдено. Запускаем тотальное запекание доступных мешей для {cData.characterName}...");
+
                     foreach (var sRenderer in allRenderers)
                     {
-                        if (sRenderer != null)
+                        // Для Инкуба берем даже отключенные в этом кадре рендереры, чтобы гарантированно поймать его форму
+                        if (sRenderer == null) continue;
+                        string rName = sRenderer.name.ToLower();
+
+                        // Ресницы отбрасываем в любом случае
+                        if (rName.Contains("eyelashes")) continue;
+
+                        try
                         {
-                            Plugin.Log.LogInfo($" -> Имя рендерера: '{sRenderer.name}' (Включен: {sRenderer.enabled})");
+                            GameObject subMeshObj = new GameObject($"SubPart_Male_{sRenderer.name}");
+                            subMeshObj.transform.SetParent(ghostObj.transform);
+
+                            Mesh bakedMesh = new Mesh();
+                            sRenderer.BakeMesh(bakedMesh); // Пытаемся запечь геометрию (волосы, глаза, элементы тела)
+
+                            MeshFilter filter = subMeshObj.AddComponent<MeshFilter>();
+                            filter.mesh = bakedMesh;
+
+                            MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
+
+                            int subMeshCount = bakedMesh.subMeshCount;
+                            Material[] ghostMaterialsArray = new Material[subMeshCount];
+                            for (int i = 0; i < subMeshCount; i++)
+                            {
+                                string originalMatName = "unknown";
+                                if (sRenderer.sharedMaterials != null && i < sRenderer.sharedMaterials.Length && sRenderer.sharedMaterials[i] != null)
+                                {
+                                    originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
+                                }
+
+                                if (originalMatName.Contains("mouthcolor") || originalMatName.Contains("irises") || originalMatName.Contains("iris trans"))
+                                {
+                                    ghostMaterialsArray[i] = invisibleMaterial;
+                                }
+                                else
+                                {
+                                    ghostMaterialsArray[i] = mat; // Красим все части Инкуба в призрачный голубой
+                                }
+                            }
+                            renderer.sharedMaterials = ghostMaterialsArray;
+                            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                            renderer.receiveShadows = false;
+
+                            bakedPartsCount++; // Считаем каждую успешно собранную часть мужского тела
+                        }
+                        catch (Exception ex)
+                        {
+                            // Если деформированный меш тела выдаст внутренний сбой Unity, 
+                            // мы не роняем мод, а спокойно идем запекать волосы 'Wild' и кастомную одежду дальше
+                            Plugin.Log.LogWarning($"[Diorama Призраки] Мужской фоллбек пропустил меш '{sRenderer.name}': {ex.Message}");
                         }
                     }
                 }
