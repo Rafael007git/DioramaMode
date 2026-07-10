@@ -1,5 +1,7 @@
 ﻿using HarmonyLib;
 using RuntimeGizmos;
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -9,64 +11,61 @@ namespace DioramaMode
     public class DioramaState
     {
         public static bool IsFreePoseWindowOpen = false;
-        public static Rect WindowRect = new Rect(20, 20, 220, 150);
+        public static Rect WindowRect = new Rect(20, 20, 220, 170);
         public static bool IsSelectFileWindowOpen = false;
-        public static Rect FileWindowRect = new Rect(250, 20, 390, 400);
+        public static Rect FileWindowRect = new Rect(250, 20, 390, 420);
+        public static Rect EscWarningRect = new Rect(300, 200, 280, 140);
         public static List<string> AvailableFiles = new List<string>();
         public static Vector2 ScrollPosition = Vector2.zero;
         public static Dictionary<string, Texture2D> LoadedPreviews = new Dictionary<string, Texture2D>();
-        public static bool IncludeFurniture = true; // По умолчанию включено
-        public static bool FreePlacement = false; // По умолчанию выключено
+        public static bool IncludeFurniture = true;
+        public static bool FreePlacement = false;
 
-        // Хранилище активной позы: ИмяПерсонажа -> (ИмяКости -> ДанныеКости)
         public static Dictionary<string, Dictionary<string, BoneSaveData>> ActiveDioramaPoses = new Dictionary<string, Dictionary<string, BoneSaveData>>();
-
-        // Мировые координаты тел из диорамы: ИмяПерсонажа -> Позиция/Ротация
         public static Dictionary<string, Vector3> CharacterTargetPositions = new Dictionary<string, Vector3>();
         public static Dictionary<string, Quaternion> CharacterTargetRotations = new Dictionary<string, Quaternion>();
 
-        public static bool IsPlacingPreview = false; // Активен ли режим расстановки мышкой
+        public static bool IsPlacingPreview = false;
         public static List<FurnitureSaveData> PendingFurnitures = new List<FurnitureSaveData>();
         public static List<CharacterSaveData> PendingCharacters = new List<CharacterSaveData>();
     }
 
+    // === ХАРМОНИ ПАТЧИ ДЛЯ ОТСЛЕЖИВАНИЯ СОСТОЯНИЯ ИГРЫ ===
+
     [HarmonyPatch(typeof(UIFreePose), "Open")]
     public class FreePoseOpenPatch
     {
-        [HarmonyPatch(typeof(UIFreePose), "Open")]
         [HarmonyPostfix]
         public static void Postfix()
         {
             DioramaState.IsFreePoseWindowOpen = true;
-            Plugin.FreePoseTimer = 0f; // Обнуляем таймер защиты при старте сессии
+            Plugin.FreePoseTimer = 0f;
             Plugin.IsEscWarningOpen = false;
-            Plugin.Log.LogInfo("[Diorama] Режим Free Pose открыт. Таймер защиты запущен.");
+            Plugin.IsProtectionArmed = false; // Сброс триггера защиты для новой сессии
+
+            // СЮДА БОЛЬШЕ НЕ ДОБАВЛЯЕМ создание DioramaUiManager! 
+            // Родной интерфейс подхватится сам из Plugin.cs через OnGUI()
+
+            Plugin.Log.LogInfo("[Diorama] Режим Free Pose открыт. Защита перезапущена.");
         }
     }
-
 
     [HarmonyPatch(typeof(UIFreePose), "Close")]
     public class FreePoseClosePatch
     {
         [HarmonyPrefix]
-        public static bool Prefix()
+        public static bool Prefix(UIFreePose __instance)
         {
-            // Если таймер натикал больше, чем указано в конфиге, и окно предупреждения еще не открыто
-            if (Plugin.FreePoseTimer > Plugin.TimeBeforeProtection.Value)
+            // Если окно предупреждения открыто и игрок принимает решение в GUI — блокируем Close() игры
+            if (Plugin.IsEscWarningOpen)
             {
-                // Если игрок нажал именно клавишу Escape (а не кликнул кнопку закрытия в GUI, если она есть)
-                if (Input.GetKeyDown(KeyCode.Escape))
-                {
-                    // Включаем наше GUI окно предупреждения
-                    Plugin.IsEscWarningOpen = true;
-
-                    Plugin.Log.LogWarning($"[Diorama Защита] Перехвачено нажатие Esc! Время сессии: {Plugin.FreePoseTimer:F1} сек. Закрытие заблокировано.");
-
-                    return false; // ИНТЕРЕСНЫЙ МАНЕВР: возвращаем false, полностью блокируя закрытие Free Pose игры!
-                }
+                return false;
             }
 
-            // === КРИТИЧЕСКИЙ ФИКС: Если проверка пройдена (или нажали "Yes"), очищаем буферы ===
+            // === ОСОЗНАННЫЙ ВЫХОД ===
+            // СЮДА БОЛЬШЕ НЕ ДОБАВЛЯЕМ уничтожение DioramaUiManager!
+
+            // Чистая финализация буферов из стабильной версии 0.2.0
             DioramaState.ActiveDioramaPoses.Clear();
             DioramaState.CharacterTargetPositions.Clear();
             DioramaState.CharacterTargetRotations.Clear();
@@ -75,7 +74,7 @@ namespace DioramaMode
             DioramaState.IsFreePoseWindowOpen = false;
             DioramaState.IsSelectFileWindowOpen = false;
 
-            // Автоматическая разморозка при выходе
+            // Разморозка персонажей через Хелпер
             CharacterCustomization[] allChars = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
             foreach (var character in allChars)
             {
@@ -86,7 +85,6 @@ namespace DioramaMode
                 }
             }
 
-            // Сбрасываем таймер сессии для следующего раза
             Plugin.FreePoseTimer = 0f;
 
             if (DioramaController.Instance != null)
@@ -94,9 +92,33 @@ namespace DioramaMode
                 DioramaController.Instance.enabled = false;
                 DioramaController.Instance.enabled = true;
             }
-            Plugin.Log.LogInfo("[Diorama] Режим Free Pose закрыт. Интерфейс Диорамы скрыт.");
+            Plugin.Log.LogInfo("[Diorama] Режим Free Pose успешно закрыт.");
 
-            return true; // Разрешаем игре закрыть интерфейс штатно
+            return true; // Разрешаем оригинальному Close() игры выполниться штатно
+        }
+    }
+
+    // === АБСОЛЮТНЫЙ РУБЕЖ: КРАЖА КЛАВИШИ ESC У ДВИЖКА GAME ===
+    [HarmonyPatch(typeof(Input), "GetKeyDown", new Type[] { typeof(KeyCode) })]
+    public class UnityInputInterceptorPatch
+    {
+        [HarmonyPrefix]
+        public static bool Prefix(KeyCode key, ref bool __result)
+        {
+            // Если игрок жмет Escape, режим активен и защита была взведена в Update()
+            if (key == KeyCode.Escape && DioramaState.IsFreePoseWindowOpen && Plugin.IsProtectionArmed)
+            {
+                if (!Plugin.IsEscWarningOpen)
+                {
+                    Plugin.IsEscWarningOpen = true;
+                    Plugin.Log.LogWarning($"[Diorama Защита] Клавиша Esc успешно перехвачена! Открываем окно.");
+                }
+
+                // ОБМАНЫВАЕМ ИГРУ: Говорим оригинальному коду игры, что Esc не нажимался
+                __result = false;
+                return false; // Полностью блокируем стандартную обработку GetKeyDown в Unity для этого кадра
+            }
+            return true;
         }
     }
 
@@ -106,30 +128,15 @@ namespace DioramaMode
         [HarmonyPostfix]
         public static void Postfix(UIFreePose __instance)
         {
-            // Проверяем, выбран ли персонаж
             if (__instance.selectedCharacter != null)
             {
-                string charName = __instance.selectedCharacter.name;
-                float currentY = __instance.selectedCharacter.position.y;
-
                 Animator anim = __instance.selectedCharacter.GetComponent<Animator>();
-                float animSpeed = anim != null ? anim.speed : -1f;
-
-                // Логируем КАЖДОЕ переключение персонажа мышкой в интерфейсе
-                Plugin.Log.LogWarning($"[Diorama ДИАГНОСТИКА КЛИКА] Выбран персонаж: {charName}. Текущая высота Y = {currentY:F3}. Скорость аниматора игры = {animSpeed:F1}");
-
-                // Если мы уже нажали Relax (буферы пусты), защищаем персонажа от "пробуждения" игрой
                 if (DioramaState.ActiveDioramaPoses.Count == 0)
                 {
                     if (anim != null && anim.speed > 0f)
                     {
                         anim.speed = 0f;
                         anim.applyRootMotion = false;
-
-                        // Фиксируем высоту ПОСЛЕ принудительного усыпления
-                        float postY = __instance.selectedCharacter.position.y;
-
-                        Plugin.Log.LogError($"[Diorama ЗАЩИТА] Игра попыталась разбудить {charName}! Аниматор принудительно усыплен (speed=0). Высота до усыпления: {currentY:F3}, после: {postY:F3}");
                     }
                 }
             }
@@ -143,12 +150,7 @@ namespace DioramaMode
         [HarmonyPostfix]
         public static void Postfix()
         {
-            // ВРЕМЕННАЯ ЗАГЛУШКА ДЛЯ БУДУЩИХ ФУНКЦИЙ СХРАНЕНИЯ (ВЕРСИЯ 0.2.0+)
-            // Сейчас метод просто возвращает управление, не мешая левитации персонажей,
-            // так как буферы позиций очищаются сразу при спавне.
             return;
         }
     }
-
-
 }

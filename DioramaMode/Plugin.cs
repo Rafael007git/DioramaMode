@@ -22,6 +22,7 @@ namespace DioramaMode
         public static ConfigEntry<float> TimeBeforeProtection;
         public static float FreePoseTimer = 0f;
         public static bool IsEscWarningOpen = false;
+        public static bool IsProtectionArmed = false;
         private Rect escWarningRect = new Rect(Screen.width / 2 - 150, Screen.height / 2 - 75, 300, 150);
 
         // 1. Глобальная переменная для безопасного пути к сохранениям
@@ -69,10 +70,13 @@ namespace DioramaMode
 
         private void Update()
         {
-            // Если окно Free Pose открыто, каждую секунду увеличиваем таймер
-            if (DioramaState.IsFreePoseWindowOpen && !IsEscWarningOpen)
+            if (DioramaState.IsFreePoseWindowOpen)
             {
-                FreePoseTimer += Time.deltaTime;
+                Plugin.FreePoseTimer += Time.deltaTime;
+                if (Plugin.FreePoseTimer > Plugin.TimeBeforeProtection.Value)
+                {
+                    Plugin.IsProtectionArmed = true;
+                }
             }
         }
 
@@ -89,12 +93,13 @@ namespace DioramaMode
                 }
             }
 
-            if (IsEscWarningOpen)
+            if (Plugin.IsEscWarningOpen)
             {
-                // Отрисовываем модальное окно по центру экрана
-                escWarningRect = GUI.Window(999, escWarningRect, DrawEscWarningWindow, "WARNING!");
+                DioramaState.EscWarningRect = GUI.Window(999, DioramaState.EscWarningRect, DrawEscWarningWindow, "Diorama Session Controller");
             }
+
         }
+
 
         private void DrawDioramaWindow(int windowID)
         {
@@ -245,31 +250,42 @@ namespace DioramaMode
 
         private void DrawEscWarningWindow(int windowID)
         {
-            GUI.Label(new Rect(20, 30, 260, 40), "You may loose your unsaved free pose data!\nExit anyway?");
+            // Текст нашей официальной фичи контроля сессии
+            GUI.Label(new Rect(20, 30, 250, 45), "Diorama Session is Active.\nTo protect your poses, physical ESC is locked.");
 
-            // Кнопка YES — игрок действительно хочет выйти
-            if (GUI.Button(new Rect(40, 90, 90, 30), "Yes"))
+            // ================= КНОПКА БЕЗОПАСНОГО ВЫХОДА =================
+            GUI.backgroundColor = Color.red; // Красивый красный цвет для кнопки выхода
+            if (GUI.Button(new Rect(20, 85, 110, 35), "Safe Exit"))
             {
-                IsEscWarningOpen = false;
+                Plugin.IsEscWarningOpen = false;
+                GUI.backgroundColor = Color.white; // Сбрасываем цвет обратно
+                GUI.FocusWindow(-1); // Снимаем фокус с окон Unity
 
-                // Принудительно вызываем оригинальное закрытие интерфейса игры, минуя нашу защиту
-                UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
-                if (freePoseUI != null)
+                // Используем быстрый глобальный синглтон игры для закрытия режима
+                if (Global.code != null && Global.code.uiFreePose != null)
                 {
-                    // Чтобы патч не перехватил этот вызов, мы временно сбрасываем таймер в ноль
-                    FreePoseTimer = 0f;
-                    freePoseUI.Close();
+                    // Полностью обезоруживаем защиту, чтобы наш патч ввода пропустил этот программный Close()
+                    Plugin.IsProtectionArmed = false;
+                    Plugin.FreePoseTimer = 0f;
+
+                    Global.code.uiFreePose.Close();
+                    Plugin.Log.LogInfo("[Diorama GUI] Игрок нажал Safe Exit. Сцена успешно разгружается.");
                 }
             }
 
-            // Кнопка NO — мисклик, возвращаемся к редактированию
-            if (GUI.Button(new Rect(170, 90, 90, 30), "No"))
+            // ================= КНОПКА ВОЗВРАТА К РЕДАКТИРОВАНИЮ =================
+            GUI.backgroundColor = Color.green; // Зеленый цвет для продолжения работы
+            if (GUI.Button(new Rect(150, 85, 110, 35), "Keep Editing"))
             {
-                IsEscWarningOpen = false;
-                // Просто закрываем окно предупреждения, игра остается в режиме Free Pose
-            }
+                Plugin.IsEscWarningOpen = false; // Просто скрываем панель управления, триггер защиты остается активен!
+                GUI.backgroundColor = Color.white;
+                GUI.FocusWindow(-1);
 
-            // Позволяет перетаскивать окно мышкой за заголовок
+                Plugin.Log.LogInfo("[Diorama GUI] Игрок выбрал Keep Editing. Панель скрыта, защита начеку.");
+            }
+            GUI.backgroundColor = Color.white; // Гарантированный сброс цвета для остальных окон мода
+
+            // Позволяет перетаскивать окно мышкой за верхнюю панель
             GUI.DragWindow(new Rect(0, 0, 10000, 20));
         }
 
