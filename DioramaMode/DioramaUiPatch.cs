@@ -130,4 +130,39 @@ namespace DioramaMode
             return;
         }
     }
+
+    // === ФИЧА: СПАВН КОМПАНИОНОК ПЕРЕД ВЗГЛЯДОМ СВОБОДНОЙ КАМЕРЫ ===
+    [HarmonyPatch(typeof(UIFreePose), "AddCharacter")]
+    public class FreePoseSpawnBeforeCameraPatch
+    {
+        [HarmonyPrefix]
+        public static void Prefix(UIFreePose __instance, Transform character)
+        {
+            // Если это не главная героиня (игрок) и в конфиге активирован наш новый флаг
+            if (character != Player.code.transform && Plugin.SpawnBeforeCamera.Value)
+            {
+                // Проверяем, существует ли свободная камера фоторежима на сцене
+                if (Global.code != null && Global.code.freeCamera != null)
+                {
+                    Transform camTransform = Global.code.freeCamera.transform;
+
+                    // Высчитываем точку в 3 метрах перед объективом свободной камеры
+                    Vector3 viewTarget = camTransform.position + camTransform.forward * 3f;
+
+                    // Ловушка высоты замка: чтобы девушка не заспавнилась в воздухе или под текстурами пола,
+                    // мы принудительно приравниваем высоту Y к текущей высоте пола (координате игрока)
+                    float floorY = Player.code.transform.position.y;
+                    Vector3 safeSpawnPoint = new Vector3(viewTarget.x, floorY, viewTarget.z);
+
+                    // ОБМАНЫВАЕМ ОРИГИНАЛЬНЫЙ МЕТОД ИГРЫ:
+                    // Насильно перезаписываем поле originalPos вычисленной точкой взгляда.
+                    // Игра прибавит к ней свой микро-рандом и заспавнит спутницу прямо перед вашими глазами!
+                    Traverse.Create(__instance).Field("originalPos").SetValue(safeSpawnPoint);
+
+                    Plugin.Log.LogInfo($"[Diorama Фича] Спавн перед камерой! Новая базовая точка: {safeSpawnPoint}. Игрок стоит на удалении.");
+                }
+            }
+        }
+    }
+
 }

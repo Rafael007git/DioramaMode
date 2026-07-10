@@ -17,6 +17,7 @@ namespace DioramaMode
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log;
+        public static ConfigEntry<bool> SpawnBeforeCamera;
 
         // Переменные для защиты от случайного выхода из Free Pose Mode
         public static ConfigEntry<float> TimeBeforeProtection;
@@ -41,6 +42,13 @@ namespace DioramaMode
             {
                 Directory.CreateDirectory(SavesDirectory);
             }
+
+            SpawnBeforeCamera = Config.Bind<bool>(
+                "General",
+                "Spawn before Camera",
+                false,
+                "Если включено, новые компаньонки будут во Free Pose спавниться в точке взгляда свободной камеры, а не рядом с игроком."
+            );
 
             // Автоматически биндим переменную в конфиг-файл BepInEx
             TimeBeforeProtection = Config.Bind<float>(

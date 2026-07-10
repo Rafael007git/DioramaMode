@@ -231,17 +231,33 @@ namespace DioramaMode
 
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
-            Plugin.Log.LogWarning($"[Diorama Сверхранняя] Начало инъекции для {charName}...");
+            Plugin.Log.LogWarning($"[Diorama Авторегистрация] Начало инъекции для {charName}...");
 
             GameObject targetObj = GameObject.Find(charName);
             if (targetObj == null) return;
 
+            // === КРИТИЧЕСКИЙ РУБЕЖ: АВТОМАТИЧЕСКАЯ РЕГИСТРАЦИЯ КОМПАНИОНКИ В СЕССИИ ИГРЫ ===
+            UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+            if (freePoseUI != null)
+            {
+                // Проверяем, внесена ли уже эта девушка в официальный список сессии игры
+                if (freePoseUI.characters != null && !freePoseUI.characters.items.Contains(targetObj.transform))
+                {
+                    Plugin.Log.LogWarning($"[Diorama Авторегистрация] Персонаж {charName} не найден в сессии. Регистрируем программно через методы игры...");
+
+                    // Официально скармливаем компаньонку игре.
+                    // Игра усыпит ИИ, выставит RigidbodyConstraints и отключит NavMesh.
+                    // Да, она попытается сдвинуть её в дефолтную точку, но на следующем шаге мы это перекроем!
+                    freePoseUI.AddCharacter(targetObj.transform);
+                }
+            }
+
             // === ШАГ 1: СВЕХРАННЯЯ ИНЪЕКЦИЯ КООРДИНАТ И КОСТЕЙ ===
-            // Ставим корневой объект на честное место из файла ПЕРВЫМ ДЕЛОМ
+            // Моментально перекрываем дефолтный сдвиг игры честными координатами из JSON в рамках этого же кадра!
             targetObj.transform.position = pos;
             targetObj.transform.rotation = rot;
 
-            // Прописываем все кости из JSON напрямую в скерет Unity прямо сейчас
+            // Прописываем все кости из JSON напрямую в скелет Unity
             Transform[] allBones = targetObj.GetComponentsInChildren<Transform>();
             foreach (Transform bone in allBones)
             {
@@ -254,21 +270,23 @@ namespace DioramaMode
                     bone.localRotation = new Quaternion(bData.localRotX, bData.localRotY, bData.localRotZ, bData.localRotW);
                 }
             }
-            Plugin.Log.LogInfo($"[Diorama Сверхранняя] Скелет {charName} успешно переведен в будущую позу.");
+            Plugin.Log.LogInfo($"[Diorama Авторегистрация] Скелет {charName} успешно переведен в позу из JSON.");
 
             // === ШАГ 2: ИНИЦИАЛИЗАЦИЯ ИГРОВОГО ФОТОРЕЖИМА ===
-            // Теперь игра включает интерфейс, видя уже идеально сидящего/лежащего персонажа!
-            UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
             if (freePoseUI != null)
             {
                 Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
                 freePoseUI.selectedCharacter = targetObj.transform;
                 freePoseUI.LetRuntimeTransformRun();
                 freePoseUI.ToggleSelectors();
+
+                // ПРИНУДИТЕЛЬНО ОБНОВЛЯЕМ ИНТЕРФЕЙС ИГРЫ:
+                // Перерисовываем панель портретов. Патч Advanced Free Pose подхватит этот вызов
+                // и мгновенно выведет иконку компаньонки на экран, связав все фокусы и гизмо!
+                freePoseUI.Refresh();
             }
 
             // === ШАГ 3: ФИКСАЦИЯ БУФЕРОВ И УСЫПЛЕНИЕ ===
-            // Повторно страхуем координаты корня после вызовов игры
             targetObj.transform.position = pos;
             targetObj.transform.rotation = rot;
 
@@ -276,19 +294,15 @@ namespace DioramaMode
             DioramaState.CharacterTargetRotations[charName] = rot;
             DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
 
-            // Находим или вешаем наш легкий хелпер заморозки
             DioramaFreezeHelper freezeHelper = targetObj.GetComponent<DioramaFreezeHelper>();
             if (freezeHelper == null)
             {
                 freezeHelper = targetObj.AddComponent<DioramaFreezeHelper>();
             }
 
-            // Заставляем аниматор уснуть со speed=0f
             freezeHelper.LockAnimationsOnly();
-
-            Plugin.Log.LogInfo($"[Diorama Сверхранняя] Персонаж {charName} полностью стабилизирован.");
+            Plugin.Log.LogInfo($"[Diorama Авторегистрация] Персонаж {charName} полностью стабилизирован.");
         }
-
 
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
