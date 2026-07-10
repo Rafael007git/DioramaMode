@@ -290,7 +290,6 @@ namespace DioramaMode
         }
 
 
-
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
             if (!DioramaState.IncludeFurniture || furnituresList.Count == 0) return;
