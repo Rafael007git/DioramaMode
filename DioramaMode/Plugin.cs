@@ -204,7 +204,7 @@ namespace DioramaMode
 
             GUILayout.Space(5);
 
-            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(365), GUILayout.Height(290)); // Немного уменьшили высоту скролла (с 320 до 290), чтобы чекбокс влез в Rect окна
+            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(365), GUILayout.Height(430)); // Немного уменьшили высоту скролла (с 320 до 290), чтобы чекбокс влез в Rect окна
 
             if (DioramaState.AvailableFiles.Count == 0)
             {
