@@ -19,7 +19,7 @@ namespace DioramaMode
         public static Vector2 ScrollPosition = Vector2.zero;
         public static Dictionary<string, Texture2D> LoadedPreviews = new Dictionary<string, Texture2D>();
         public static bool IncludeFurniture = true;
-        public static bool FreePlacement = false;
+        public static bool FreePlacement = true;
 
         public static Dictionary<string, Dictionary<string, BoneSaveData>> ActiveDioramaPoses = new Dictionary<string, Dictionary<string, BoneSaveData>>();
         public static Dictionary<string, Vector3> CharacterTargetPositions = new Dictionary<string, Vector3>();

@@ -935,6 +935,7 @@ namespace DioramaMode
 File: DioramaMode/DioramaFreezeHelper.cs
 ================
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace DioramaMode
 {
@@ -943,6 +944,10 @@ namespace DioramaMode
         private Animator targetAnimator;
         private bool originalRootMotion = false;
 
+        // Хранилище исходных состояний физики игры для безопасного отката назад
+        private bool hadThirdPersonCharacter = false;
+        private bool hadNavMeshAgent = false;
+
         private void Awake()
         {
             targetAnimator = GetComponent<Animator>();
@@ -950,32 +955,75 @@ namespace DioramaMode
 
         public void LockAnimationsOnly()
         {
-            // Фиксируем высоту ДО заморозки для лога
             float currentY = transform.position.y;
 
+            // 1. Усыпляем Аниматор и гасим Root Motion, чтобы кости не тянули тело к полу
             if (targetAnimator != null)
             {
                 originalRootMotion = targetAnimator.applyRootMotion;
-                targetAnimator.applyRootMotion = false; // Запрещаем анимации двигать модель вверх
-                targetAnimator.speed = 0f;              // Полная заморозка позы
+                targetAnimator.applyRootMotion = false;
+                targetAnimator.speed = 0f;
                 targetAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
 
-                Plugin.Log.LogWarning($"[Diorama ДИАГНОСТИКА] Нажат Relax для {gameObject.name}. Заморожен на высоте Y = {currentY:F3}. Аниматор остановлен.");
-            }
-            else
+            // 2. СНИМАЕМ НАРУЧНИКИ ФИЗИКИ (Фикс для левитации по оси Y)
+            // Отключаем ThirdPersonCharacter игры, который роняет модель на пол
+            var tpc = GetComponent<ThirdPersonCharacter>();
+            if (tpc != null && tpc.enabled)
             {
-                Plugin.Log.LogError($"[Diorama ДИАГНОСТИКА] Критическая ошибка: У {gameObject.name} не найден Animator при нажатии Relax!");
+                tpc.enabled = false;
+                hadThirdPersonCharacter = true;
             }
+
+            // Отключаем навигационную сетку пола
+            var agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
+            if (agent != null && agent.enabled)
+            {
+                agent.enabled = false;
+                hadNavMeshAgent = true;
+            }
+
+            // Замораживаем Rigidbody, как это делает оригинальная игра
+            var rb = GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                rb.isKinematic = true;
+                rb.constraints = RigidbodyConstraints.FreezeAll;
+            }
+
+            Plugin.Log.LogWarning($"[Diorama] Персонаж {gameObject.name} РАССЛАБЛЕН на высоте Y = {currentY:F3}. Физика земли отключена.");
         }
 
         public void Thaw()
         {
+            // Возвращаем аниматор в исходное состояние
             if (targetAnimator != null)
             {
                 targetAnimator.applyRootMotion = originalRootMotion;
                 targetAnimator.speed = 1f;
             }
-            Plugin.Log.LogInfo($"[Diorama ДИАГНОСТИКА] {gameObject.name} разморожен на выходе из меню.");
+
+            // Аккуратно возвращаем физику игры НАЗАД только если она была активна до диорамы
+            if (hadThirdPersonCharacter)
+            {
+                var tpc = GetComponent<ThirdPersonCharacter>();
+                if (tpc != null) tpc.enabled = true;
+            }
+
+            if (hadNavMeshAgent)
+            {
+                var agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (agent != null) agent.enabled = true;
+            }
+
+            var rb = GetComponent<Rigidbody>();
+            if (rb != null)
+            {
+                rb.isKinematic = false;
+                rb.constraints = RigidbodyConstraints.FreezeRotation; // Дефолтный зажим игры
+            }
+
+            Plugin.Log.LogInfo($"[Diorama] Физика персонажа {gameObject.name} успешно восстановлена при выходе.");
             UnityEngine.Object.Destroy(this);
         }
     }
@@ -984,8 +1032,9 @@ namespace DioramaMode
 ================
 File: DioramaMode/DioramaGhostManager.cs
 ================
-using UnityEngine;
+using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace DioramaMode
 {
@@ -1047,6 +1096,19 @@ namespace DioramaMode
                 GameObject originalObj = GameObject.Find(cData.characterName);
                 if (originalObj == null) continue;
 
+
+                // === ТОТАЛЬНЫЙ СКАНЕР МЕШЕЙ ДЛЯ ДИАГНОСТИКИ ===
+                Plugin.Log.LogWarning($"[Diorama Сканер] Проверяем объект персонажа: '{cData.characterName}'");
+                var diagnosticRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                foreach (var renderer in diagnosticRenderers)
+                {
+                    if (renderer != null)
+                    {
+                        Plugin.Log.LogInfo($" -> Найдена сетка: '{renderer.name}' | Enabled: {renderer.enabled} | GameObject: {renderer.gameObject.name}");
+                    }
+                }
+
+
                 // === ШАГ А: ВРЕМЕННАЯ ИНЪЕКЦИЯ БУДУЩЕЙ ПОЗЫ ДЛЯ СНИМКА ===
                 Dictionary<Transform, (Vector3 pos, Quaternion rot)> transformBackup = new Dictionary<Transform, (Vector3, Quaternion)>();
 
@@ -1071,13 +1133,12 @@ namespace DioramaMode
 
                 // === ШАГ Б: ТОТАЛЬНЫЙ СБОР ВСЕХ ЧАСТЕЙ ТЕЛА (РУКИ, НОГИ, ТОРС) ===
                 GameObject ghostObj = new GameObject($"GhostPreview_{cData.characterName}");
-                var allRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>();
-
+                var allRenderers = originalObj.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 int bakedPartsCount = 0;
 
                 Plugin.Log.LogInfo($"[Diorama Призраки] Всего найдено SkinnedMeshRenderer для {cData.characterName}: {allRenderers.Length}");
 
-                // МЕТОД 1: Строгое совпадение с Genesis8Female.Shape
+                // ================= МЕТОД 1: СТРОГОЕ СОВПАДЕНИЕ С GENESIS8FEMALE (ДЛЯ ДЕВУШЕК) =================
                 foreach (var sRenderer in allRenderers)
                 {
                     if (sRenderer == null || !sRenderer.enabled) continue;
@@ -1085,7 +1146,7 @@ namespace DioramaMode
 
                     if (rName == "Genesis8Female.Shape" || rName == "Genesis8Female")
                     {
-                        Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 1 - УСПЕХ] Найден точный меш тела: '{rName}'. Запекаем...");
+                        Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 1 - ДЕВУШКИ] Найден точный женский меш: '{rName}'. Запекаем...");
 
                         GameObject subMeshObj = new GameObject($"SubPart_{sRenderer.name}");
                         subMeshObj.transform.SetParent(ghostObj.transform);
@@ -1099,78 +1160,67 @@ namespace DioramaMode
                         MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
 
                         int subMeshCount = bakedMesh.subMeshCount;
-                        Plugin.Log.LogInfo($"[Diorama Призраки] Успешно запечено саб-мешей (материалов): {subMeshCount}");
-
                         Material[] ghostMaterialsArray = new Material[subMeshCount];
                         for (int i = 0; i < subMeshCount; i++)
                         {
-                            // Безопасное чтение имени оригинального материала
                             string originalMatName = "unknown";
                             if (sRenderer.sharedMaterials != null && i < sRenderer.sharedMaterials.Length && sRenderer.sharedMaterials[i] != null)
                             {
                                 originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
                             }
 
-                            // Фильтрация элементов лица и интимных зон
-                            if (originalMatName.Contains("mouthcolor") ||
-                                originalMatName.Contains("irises") ||
-                                originalMatName.Contains("iris trans"))
+                            if (originalMatName.Contains("mouthcolor") || originalMatName.Contains("irises") || originalMatName.Contains("iris trans"))
                             {
-                                ghostMaterialsArray[i] = invisibleMaterial; // Скрываем глаза и рот
+                                ghostMaterialsArray[i] = invisibleMaterial;
                             }
                             else if (originalMatName.Contains("pussy"))
                             {
-                                // Угадайка: 18 и 19 скрываем (каналы), 20 оставляем (внешний силуэт)
-                                if (i == 18 || i == 20)
-                                {
-                                    ghostMaterialsArray[i] = invisibleMaterial;
-                                }
-                                else
-                                {
-                                    ghostMaterialsArray[i] = mat;
-                                }
+                                if (i == 18 || i == 20) ghostMaterialsArray[i] = invisibleMaterial;
+                                else ghostMaterialsArray[i] = mat;
                             }
                             else
                             {
-                                ghostMaterialsArray[i] = mat; // Базовое тело (торс, руки, ноги)
+                                ghostMaterialsArray[i] = mat;
                             }
                         }
                         renderer.sharedMaterials = ghostMaterialsArray;
-
                         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         renderer.receiveShadows = false;
 
                         bakedPartsCount++;
-                        break; // Выходим, так как тело найдено и обработано
+                        break; // Успешно запекли девушку, выходим из цикла
                     }
                 }
 
-                // МЕТОД 2: Эвристический фоллбек, если точное имя не подошло
+                // ================= МЕТОД 3: МУЖСКОЙ ПУТЬ / ВСЕЯДНЫЙ ФОЛЛБЕК (ДЛЯ ИНКУБА) =================
+                // Если ни точный женский меш, ни префиксы не подошли — значит перед нами кастомный мужской персонаж!
                 if (bakedPartsCount == 0 && allRenderers.Length > 0)
                 {
-                    Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - СТАРТ] Точный меш не найден. Запуск эвристики поиска по префиксу...");
+                    Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 3 - МУЖСКОЙ ПУТЬ] Женское тело не найдено. Запускаем тотальное запекание доступных мешей для {cData.characterName}...");
 
                     foreach (var sRenderer in allRenderers)
                     {
-                        if (sRenderer == null || !sRenderer.enabled) continue;
+                        // Для Инкуба берем даже отключенные в этом кадре рендереры, чтобы гарантированно поймать его форму
+                        if (sRenderer == null) continue;
                         string rName = sRenderer.name.ToLower();
 
-                        if (rName.StartsWith("genesis8female") || rName == "body")
-                        {
-                            Plugin.Log.LogWarning($"[Diorama Призраки] [МЕТОД 2 - УСПЕХ] Меш найден через эвристику: '{sRenderer.name}'. Запекаем...");
+                        // Ресницы отбрасываем в любом случае
+                        if (rName.Contains("eyelashes")) continue;
 
-                            GameObject subMeshObj = new GameObject($"SubPart_Fallback_{sRenderer.name}");
+                        try
+                        {
+                            GameObject subMeshObj = new GameObject($"SubPart_Male_{sRenderer.name}");
                             subMeshObj.transform.SetParent(ghostObj.transform);
 
                             Mesh bakedMesh = new Mesh();
-                            sRenderer.BakeMesh(bakedMesh);
+                            sRenderer.BakeMesh(bakedMesh); // Пытаемся запечь геометрию (волосы, глаза, элементы тела)
 
-                            subMeshObj.AddComponent<MeshFilter>().mesh = bakedMesh;
+                            MeshFilter filter = subMeshObj.AddComponent<MeshFilter>();
+                            filter.mesh = bakedMesh;
+
                             MeshRenderer renderer = subMeshObj.AddComponent<MeshRenderer>();
 
                             int subMeshCount = bakedMesh.subMeshCount;
-                            Plugin.Log.LogInfo($"[Diorama Призраки] Успешно запечено саб-мешей (материалов): {subMeshCount}");
-
                             Material[] ghostMaterialsArray = new Material[subMeshCount];
                             for (int i = 0; i < subMeshCount; i++)
                             {
@@ -1180,50 +1230,26 @@ namespace DioramaMode
                                     originalMatName = sRenderer.sharedMaterials[i].name.ToLower();
                                 }
 
-                                // Фильтрация элементов лица и интимных зон в фоллбеке
-                                if (originalMatName.Contains("mouthcolor") ||
-                                    originalMatName.Contains("irises") ||
-                                    originalMatName.Contains("iris trans"))
+                                if (originalMatName.Contains("mouthcolor") || originalMatName.Contains("irises") || originalMatName.Contains("iris trans"))
                                 {
                                     ghostMaterialsArray[i] = invisibleMaterial;
                                 }
-                                else if (originalMatName.Contains("pussy"))
-                                {
-                                    if (i == 18 || i == 20)
-                                    {
-                                        ghostMaterialsArray[i] = invisibleMaterial;
-                                    }
-                                    else
-                                    {
-                                        ghostMaterialsArray[i] = mat;
-                                    }
-                                }
                                 else
                                 {
-                                    ghostMaterialsArray[i] = mat;
+                                    ghostMaterialsArray[i] = mat; // Красим все части Инкуба в призрачный голубой
                                 }
                             }
                             renderer.sharedMaterials = ghostMaterialsArray;
-
                             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                             renderer.receiveShadows = false;
 
-                            bakedPartsCount++;
-                            break;
+                            bakedPartsCount++; // Считаем каждую успешно собранную часть мужского тела
                         }
-                    }
-                }
-
-                // КРИТИЧЕСКИЙ ФОЛЛБЕК: Если вообще ничего не нашли, пишем в лог имена всех рендереров для анализа
-                if (bakedPartsCount == 0)
-                {
-                    Plugin.Log.LogError($"[Diorama Призраки] [ОШИБКА] Не удалось обнаружить тело персонажа {cData.characterName}!");
-                    Plugin.Log.LogInfo("[Diorama Призраки] Список доступных SkinnedMeshRenderer в объекте:");
-                    foreach (var sRenderer in allRenderers)
-                    {
-                        if (sRenderer != null)
+                        catch (Exception ex)
                         {
-                            Plugin.Log.LogInfo($" -> Имя рендерера: '{sRenderer.name}' (Включен: {sRenderer.enabled})");
+                            // Если деформированный меш тела выдаст внутренний сбой Unity, 
+                            // мы не роняем мод, а спокойно идем запекать волосы 'Wild' и кастомную одежду дальше
+                            Plugin.Log.LogWarning($"[Diorama Призраки] Мужской фоллбек пропустил меш '{sRenderer.name}': {ex.Message}");
                         }
                     }
                 }
@@ -1524,17 +1550,33 @@ namespace DioramaMode
 
         private static void ApplyCharacterDiorama(string charName, Vector3 pos, Quaternion rot, Dictionary<string, BoneSaveData> boneDict)
         {
-            Plugin.Log.LogWarning($"[Diorama Сверхранняя] Начало инъекции для {charName}...");
+            Plugin.Log.LogWarning($"[Diorama Авторегистрация] Начало инъекции для {charName}...");
 
             GameObject targetObj = GameObject.Find(charName);
             if (targetObj == null) return;
 
+            // === КРИТИЧЕСКИЙ РУБЕЖ: АВТОМАТИЧЕСКАЯ РЕГИСТРАЦИЯ КОМПАНИОНКИ В СЕССИИ ИГРЫ ===
+            UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
+            if (freePoseUI != null)
+            {
+                // Проверяем, внесена ли уже эта девушка в официальный список сессии игры
+                if (freePoseUI.characters != null && !freePoseUI.characters.items.Contains(targetObj.transform))
+                {
+                    Plugin.Log.LogWarning($"[Diorama Авторегистрация] Персонаж {charName} не найден в сессии. Регистрируем программно через методы игры...");
+
+                    // Официально скармливаем компаньонку игре.
+                    // Игра усыпит ИИ, выставит RigidbodyConstraints и отключит NavMesh.
+                    // Да, она попытается сдвинуть её в дефолтную точку, но на следующем шаге мы это перекроем!
+                    freePoseUI.AddCharacter(targetObj.transform);
+                }
+            }
+
             // === ШАГ 1: СВЕХРАННЯЯ ИНЪЕКЦИЯ КООРДИНАТ И КОСТЕЙ ===
-            // Ставим корневой объект на честное место из файла ПЕРВЫМ ДЕЛОМ
+            // Моментально перекрываем дефолтный сдвиг игры честными координатами из JSON в рамках этого же кадра!
             targetObj.transform.position = pos;
             targetObj.transform.rotation = rot;
 
-            // Прописываем все кости из JSON напрямую в скерет Unity прямо сейчас
+            // Прописываем все кости из JSON напрямую в скелет Unity
             Transform[] allBones = targetObj.GetComponentsInChildren<Transform>();
             foreach (Transform bone in allBones)
             {
@@ -1547,21 +1589,23 @@ namespace DioramaMode
                     bone.localRotation = new Quaternion(bData.localRotX, bData.localRotY, bData.localRotZ, bData.localRotW);
                 }
             }
-            Plugin.Log.LogInfo($"[Diorama Сверхранняя] Скелет {charName} успешно переведен в будущую позу.");
+            Plugin.Log.LogInfo($"[Diorama Авторегистрация] Скелет {charName} успешно переведен в позу из JSON.");
 
             // === ШАГ 2: ИНИЦИАЛИЗАЦИЯ ИГРОВОГО ФОТОРЕЖИМА ===
-            // Теперь игра включает интерфейс, видя уже идеально сидящего/лежащего персонажа!
-            UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
             if (freePoseUI != null)
             {
                 Traverse.Create(freePoseUI).Field("originalPos").SetValue(pos);
                 freePoseUI.selectedCharacter = targetObj.transform;
                 freePoseUI.LetRuntimeTransformRun();
                 freePoseUI.ToggleSelectors();
+
+                // ПРИНУДИТЕЛЬНО ОБНОВЛЯЕМ ИНТЕРФЕЙС ИГРЫ:
+                // Перерисовываем панель портретов. Патч Advanced Free Pose подхватит этот вызов
+                // и мгновенно выведет иконку компаньонки на экран, связав все фокусы и гизмо!
+                freePoseUI.Refresh();
             }
 
             // === ШАГ 3: ФИКСАЦИЯ БУФЕРОВ И УСЫПЛЕНИЕ ===
-            // Повторно страхуем координаты корня после вызовов игры
             targetObj.transform.position = pos;
             targetObj.transform.rotation = rot;
 
@@ -1569,20 +1613,15 @@ namespace DioramaMode
             DioramaState.CharacterTargetRotations[charName] = rot;
             DioramaState.ActiveDioramaPoses[charName] = new Dictionary<string, BoneSaveData>(boneDict);
 
-            // Находим или вешаем наш легкий хелпер заморозки
             DioramaFreezeHelper freezeHelper = targetObj.GetComponent<DioramaFreezeHelper>();
             if (freezeHelper == null)
             {
                 freezeHelper = targetObj.AddComponent<DioramaFreezeHelper>();
             }
 
-            // Заставляем аниматор уснуть со speed=0f
             freezeHelper.LockAnimationsOnly();
-
-            Plugin.Log.LogInfo($"[Diorama Сверхранняя] Персонаж {charName} полностью стабилизирован.");
+            Plugin.Log.LogInfo($"[Diorama Авторегистрация] Персонаж {charName} полностью стабилизирован.");
         }
-
-
 
         private static void ApplyFurnitureDiorama(List<FurnitureSaveData> furnituresList)
         {
@@ -1653,6 +1692,14 @@ namespace DioramaMode
             {
                 if (character == null) continue;
 
+                string charName = character.gameObject.name;
+
+                // 1. Сначала ОБНОВЛЯЕМ мировые координаты в буферах Diorama Mode до их ТЕКУЩИХ значений в сцене,
+                // чтобы LateUpdate-патч удерживал их именно там, где они стоят сейчас, а не там, где они были при загрузке JSON.
+                DioramaState.CharacterTargetPositions[charName] = character.transform.position;
+                DioramaState.CharacterTargetRotations[charName] = character.transform.rotation;
+
+                // 2. Вешаем и запускаем наш обновленный хелпер, который снимет наручники физики ThirdPersonCharacter
                 DioramaFreezeHelper freezeHelper = character.gameObject.GetComponent<DioramaFreezeHelper>();
                 if (freezeHelper == null)
                 {
@@ -1662,12 +1709,11 @@ namespace DioramaMode
                 freezeHelper.LockAnimationsOnly();
             }
 
-            // Полностью освобождаем буферы, возвращая управление гизмо
-            DioramaState.ActiveDioramaPoses.Clear();
-            DioramaState.CharacterTargetPositions.Clear();
-            DioramaState.CharacterTargetRotations.Clear();
+            // ВАЖНО: Мы НЕ очищаем словари CharacterTargetPositions и Rotations!
+            // Мы позволяем LateUpdate-патчу продолжать работать, но теперь персонажи полностью расслаблены 
+            // компонентом DioramaFreezeHelper, и гизмо-стрелочки будут легко и свободно таскать их вверх-вниз.
 
-            Plugin.Log.LogWarning("[Diorama ДИАГНОСТИКА] Старый LateUpdate-патч полностью отключен. Буферы очищены!");
+            Plugin.Log.LogWarning("[Diorama ДИАГНОСТИКА] Анимации расслаблены. Физика земли отключена. Буферы позиций обновлены!");
         }
 
         private static string ExtractString(string line)
@@ -1776,6 +1822,9 @@ File: DioramaMode/DioramaMode.csproj
     <Reference Include="System.Xml" />
     <Reference Include="UnityEngine">
       <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.AIModule">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.AIModule.dll</HintPath>
     </Reference>
     <Reference Include="UnityEngine.AnimationModule">
       <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\She Will Punish Them_Data\Managed\UnityEngine.AnimationModule.dll</HintPath>
@@ -2052,6 +2101,8 @@ File: DioramaMode/DioramaUiPatch.cs
 ================
 using HarmonyLib;
 using RuntimeGizmos;
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -2061,73 +2112,54 @@ namespace DioramaMode
     public class DioramaState
     {
         public static bool IsFreePoseWindowOpen = false;
-        public static Rect WindowRect = new Rect(20, 20, 220, 150);
+        public static Rect WindowRect = new Rect(20, 20, 220, 170);
         public static bool IsSelectFileWindowOpen = false;
-        public static Rect FileWindowRect = new Rect(250, 20, 390, 400);
+        public static Rect FileWindowRect = new Rect(250, 20, 390, 420);
+        public static Rect EscWarningRect = new Rect(300, 200, 280, 140);
         public static List<string> AvailableFiles = new List<string>();
         public static Vector2 ScrollPosition = Vector2.zero;
         public static Dictionary<string, Texture2D> LoadedPreviews = new Dictionary<string, Texture2D>();
-        public static bool IncludeFurniture = true; // По умолчанию включено
-        public static bool FreePlacement = false; // По умолчанию выключено
+        public static bool IncludeFurniture = true;
+        public static bool FreePlacement = false;
 
-        // Хранилище активной позы: ИмяПерсонажа -> (ИмяКости -> ДанныеКости)
         public static Dictionary<string, Dictionary<string, BoneSaveData>> ActiveDioramaPoses = new Dictionary<string, Dictionary<string, BoneSaveData>>();
-
-        // Мировые координаты тел из диорамы: ИмяПерсонажа -> Позиция/Ротация
         public static Dictionary<string, Vector3> CharacterTargetPositions = new Dictionary<string, Vector3>();
         public static Dictionary<string, Quaternion> CharacterTargetRotations = new Dictionary<string, Quaternion>();
 
-        public static bool IsPlacingPreview = false; // Активен ли режим расстановки мышкой
+        public static bool IsPlacingPreview = false;
         public static List<FurnitureSaveData> PendingFurnitures = new List<FurnitureSaveData>();
         public static List<CharacterSaveData> PendingCharacters = new List<CharacterSaveData>();
     }
 
+    // === ХАРМОНИ ПАТЧИ ДЛЯ ОТСЛЕЖИВАНИЯ СОСТОЯНИЯ ИГРЫ ===
+
     [HarmonyPatch(typeof(UIFreePose), "Open")]
     public class FreePoseOpenPatch
     {
-        [HarmonyPatch(typeof(UIFreePose), "Open")]
         [HarmonyPostfix]
         public static void Postfix()
         {
             DioramaState.IsFreePoseWindowOpen = true;
-            Plugin.FreePoseTimer = 0f; // Обнуляем таймер защиты при старте сессии
-            Plugin.IsEscWarningOpen = false;
-            Plugin.Log.LogInfo("[Diorama] Режим Free Pose открыт. Таймер защиты запущен.");
+            Plugin.FreePoseTimer = 0f;
+            Plugin.IsProtectionArmed = false; // Сброс триггера для новой сессии
+            Plugin.Log.LogInfo("[Diorama] Режим Free Pose открыт. Монолитная защита готова.");
         }
     }
-
 
     [HarmonyPatch(typeof(UIFreePose), "Close")]
     public class FreePoseClosePatch
     {
         [HarmonyPrefix]
-        public static bool Prefix()
+        public static bool Prefix(UIFreePose __instance)
         {
-            // Если таймер натикал больше, чем указано в конфиге, и окно предупреждения еще не открыто
-            if (Plugin.FreePoseTimer > Plugin.TimeBeforeProtection.Value)
-            {
-                // Если игрок нажал именно клавишу Escape (а не кликнул кнопку закрытия в GUI, если она есть)
-                if (Input.GetKeyDown(KeyCode.Escape))
-                {
-                    // Включаем наше GUI окно предупреждения
-                    Plugin.IsEscWarningOpen = true;
-
-                    Plugin.Log.LogWarning($"[Diorama Защита] Перехвачено нажатие Esc! Время сессии: {Plugin.FreePoseTimer:F1} сек. Закрытие заблокировано.");
-
-                    return false; // ИНТЕРЕСНЫЙ МАНЕВР: возвращаем false, полностью блокируя закрытие Free Pose игры!
-                }
-            }
-
-            // === КРИТИЧЕСКИЙ ФИКС: Если проверка пройдена (или нажали "Yes"), очищаем буферы ===
+            // === ОСОЗНАННЫЙ ВЫХОД ===
             DioramaState.ActiveDioramaPoses.Clear();
             DioramaState.CharacterTargetPositions.Clear();
             DioramaState.CharacterTargetRotations.Clear();
-            Plugin.Log.LogInfo("[Diorama] Оперативная память LateUpdate-буферов успешно очищена при выходе.");
 
             DioramaState.IsFreePoseWindowOpen = false;
             DioramaState.IsSelectFileWindowOpen = false;
 
-            // Автоматическая разморозка при выходе
             CharacterCustomization[] allChars = UnityEngine.Object.FindObjectsOfType<CharacterCustomization>();
             foreach (var character in allChars)
             {
@@ -2138,7 +2170,6 @@ namespace DioramaMode
                 }
             }
 
-            // Сбрасываем таймер сессии для следующего раза
             Plugin.FreePoseTimer = 0f;
 
             if (DioramaController.Instance != null)
@@ -2146,9 +2177,26 @@ namespace DioramaMode
                 DioramaController.Instance.enabled = false;
                 DioramaController.Instance.enabled = true;
             }
-            Plugin.Log.LogInfo("[Diorama] Режим Free Pose закрыт. Интерфейс Диорамы скрыт.");
+            Plugin.Log.LogInfo("[Diorama] Режим Free Pose успешно закрыт через монолитное окно.");
+            return true;
+        }
+    }
 
-            return true; // Разрешаем игре закрыть интерфейс штатно
+    // === КРАЖА КЛАВИШИ ESC У ИГРЫ ===
+    [HarmonyPatch(typeof(Input), "GetKeyDown", new Type[] { typeof(KeyCode) })]
+    public class UnityInputInterceptorPatch
+    {
+        [HarmonyPrefix]
+        public static bool Prefix(KeyCode key, ref bool __result)
+        {
+            // Если игрок жмет Escape, а защита уже взведена — просто полностью игнорируем нажатие!
+            if (key == KeyCode.Escape && DioramaState.IsFreePoseWindowOpen && Plugin.IsProtectionArmed)
+            {
+                // Игра никогда не узнает о нажатии Esc, интерфейс не дернется, позы в абсолютной безопасности.
+                __result = false;
+                return false;
+            }
+            return true;
         }
     }
 
@@ -2158,30 +2206,15 @@ namespace DioramaMode
         [HarmonyPostfix]
         public static void Postfix(UIFreePose __instance)
         {
-            // Проверяем, выбран ли персонаж
             if (__instance.selectedCharacter != null)
             {
-                string charName = __instance.selectedCharacter.name;
-                float currentY = __instance.selectedCharacter.position.y;
-
                 Animator anim = __instance.selectedCharacter.GetComponent<Animator>();
-                float animSpeed = anim != null ? anim.speed : -1f;
-
-                // Логируем КАЖДОЕ переключение персонажа мышкой в интерфейсе
-                Plugin.Log.LogWarning($"[Diorama ДИАГНОСТИКА КЛИКА] Выбран персонаж: {charName}. Текущая высота Y = {currentY:F3}. Скорость аниматора игры = {animSpeed:F1}");
-
-                // Если мы уже нажали Relax (буферы пусты), защищаем персонажа от "пробуждения" игрой
                 if (DioramaState.ActiveDioramaPoses.Count == 0)
                 {
                     if (anim != null && anim.speed > 0f)
                     {
                         anim.speed = 0f;
                         anim.applyRootMotion = false;
-
-                        // Фиксируем высоту ПОСЛЕ принудительного усыпления
-                        float postY = __instance.selectedCharacter.position.y;
-
-                        Plugin.Log.LogError($"[Diorama ЗАЩИТА] Игра попыталась разбудить {charName}! Аниматор принудительно усыплен (speed=0). Высота до усыпления: {currentY:F3}, после: {postY:F3}");
                     }
                 }
             }
@@ -2195,80 +2228,42 @@ namespace DioramaMode
         [HarmonyPostfix]
         public static void Postfix()
         {
-            if (!DioramaState.IsFreePoseWindowOpen || DioramaState.ActiveDioramaPoses.Count == 0) return;
-
-            // 1. Находим игровой интерфейс свободных поз
-            UIFreePose freePoseUI = Object.FindObjectOfType<UIFreePose>();
-            Transform selectedCharTransform = null;
-            if (freePoseUI != null)
-            {
-                // Считываем, какого персонажа сейчас выделил игрок для редактирования
-                selectedCharTransform = freePoseUI.selectedCharacter;
-            }
-
-            GameObject[] allObjects = Object.FindObjectsOfType<GameObject>();
-
-            foreach (GameObject obj in allObjects)
-            {
-                if (obj == null || obj.GetComponent<CharacterCustomization>() == null) continue;
-
-                string charName = obj.name;
-
-                // === КРИТИЧЕСКИЙ ФИКС: Пропускаем удержание позы, если персонаж сейчас РЕДАКТИРУЕТСЯ ===
-                if (selectedCharTransform != null && selectedCharTransform == obj.transform)
-                {
-                    // Игрок крутит кости этого суккуба прямо сейчас! 
-                    // Не мешаем ему и пропускаем жесткое удержание позы для этого кадра.
-                    continue;
-                }
-
-                // Для всех остальных (невыделенных) персонажей продолжаем удерживать диораму
-                if (DioramaState.CharacterTargetPositions.TryGetValue(charName, out Vector3 targetPos))
-                {
-                    obj.transform.position = targetPos;
-                }
-                if (DioramaState.CharacterTargetRotations.TryGetValue(charName, out Quaternion targetRot))
-                {
-                    obj.transform.rotation = targetRot;
-                }
-
-                if (DioramaState.ActiveDioramaPoses.TryGetValue(charName, out Dictionary<string, BoneSaveData> boneDict))
-                {
-                    ApplyBonesRecursivelyLate(obj.transform, boneDict);
-                }
-            }
+            return;
         }
+    }
 
-        private static void ApplyBonesRecursivelyLate(Transform currentTransform, Dictionary<string, BoneSaveData> boneDict)
+    // === ФИЧА: СПАВН КОМПАНИОНОК ПЕРЕД ВЗГЛЯДОМ СВОБОДНОЙ КАМЕРЫ ===
+    [HarmonyPatch(typeof(UIFreePose), "AddCharacter")]
+    public class FreePoseSpawnBeforeCameraPatch
+    {
+        [HarmonyPrefix]
+        public static void Prefix(UIFreePose __instance, Transform character)
         {
-            if (currentTransform == null) return;
-
-            string name = currentTransform.name;
-
-            if (boneDict.ContainsKey(name))
+            // Если это не главная героиня (игрок) и в конфиге активирован наш новый флаг
+            if (character != Player.code.transform && Plugin.SpawnBeforeCamera.Value)
             {
-                BoneSaveData b = boneDict[name];
-
-                // Используем наш особый раздел из справочника костей!
-                if (DioramaConstants.PositionalObjectsRegistry.Contains(name))
+                // Проверяем, существует ли свободная камера фоторежима на сцене
+                if (Global.code != null && Global.code.freeCamera != null)
                 {
-                    // Для таза и огоньков света восстанавливаем И позицию, И поворот
-                    currentTransform.localPosition = new Vector3(b.localPosX, b.localPosY, b.localPosZ);
-                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
-                }
-                else
-                {
-                    // Для всех остальных биологических костей скелета восстанавливаем только поворот
-                    currentTransform.localRotation = new Quaternion(b.localRotX, b.localRotY, b.localRotZ, b.localRotW);
-                }
-            }
+                    Transform camTransform = Global.code.freeCamera.transform;
 
-            for (int i = 0; i < currentTransform.childCount; i++)
-            {
-                ApplyBonesRecursivelyLate(currentTransform.GetChild(i), boneDict);
+                    // Высчитываем точку в 3 метрах перед объективом свободной камеры
+                    Vector3 viewTarget = camTransform.position + camTransform.forward * 3f;
+
+                    // Ловушка высоты замка: чтобы девушка не заспавнилась в воздухе или под текстурами пола,
+                    // мы принудительно приравниваем высоту Y к текущей высоте пола (координате игрока)
+                    float floorY = Player.code.transform.position.y;
+                    Vector3 safeSpawnPoint = new Vector3(viewTarget.x, floorY, viewTarget.z);
+
+                    // ОБМАНЫВАЕМ ОРИГИНАЛЬНЫЙ МЕТОД ИГРЫ:
+                    // Насильно перезаписываем поле originalPos вычисленной точкой взгляда.
+                    // Игра прибавит к ней свой микро-рандом и заспавнит спутницу прямо перед вашими глазами!
+                    Traverse.Create(__instance).Field("originalPos").SetValue(safeSpawnPoint);
+
+                    Plugin.Log.LogInfo($"[Diorama Фича] Спавн перед камерой! Новая базовая точка: {safeSpawnPoint}. Игрок стоит на удалении.");
+                }
             }
         }
-
     }
 
 }
@@ -2291,15 +2286,17 @@ namespace DioramaMode
     {  
         public const string PluginGuid = "com.lorifel007.dioramamode";
         public const string PluginName = "Diorama Mode (Scene Save and Load)";
-        public const string PluginVersion = "0.1.5";
+        public const string PluginVersion = "0.3.1";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log;
+        public static ConfigEntry<bool> SpawnBeforeCamera;
 
         // Переменные для защиты от случайного выхода из Free Pose Mode
         public static ConfigEntry<float> TimeBeforeProtection;
         public static float FreePoseTimer = 0f;
         public static bool IsEscWarningOpen = false;
+        public static bool IsProtectionArmed = false;
         private Rect escWarningRect = new Rect(Screen.width / 2 - 150, Screen.height / 2 - 75, 300, 150);
 
         // 1. Глобальная переменная для безопасного пути к сохранениям
@@ -2319,6 +2316,13 @@ namespace DioramaMode
                 Directory.CreateDirectory(SavesDirectory);
             }
 
+            SpawnBeforeCamera = Config.Bind<bool>(
+                "General",
+                "Spawn before Camera",
+                false,
+                "Если включено, новые компаньонки будут во Free Pose спавниться в точке взгляда свободной камеры, а не рядом с игроком."
+            );
+
             // Автоматически биндим переменную в конфиг-файл BepInEx
             TimeBeforeProtection = Config.Bind<float>(
                 "Protection",                       // Имя секции в файле конфигурации [Protection]
@@ -2334,7 +2338,7 @@ namespace DioramaMode
             DioramaState.WindowRect = new Rect(Screen.width - 240, startY, 220, 150);
 
             // Окно выбора файлов (385х420) — открывается строго под главным с небольшим отступом влево (так как оно шире)
-            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 150 + 10, 385, 420);
+            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 190, 385, 420);
 
             Log.LogInfo($"{PluginName} успешно инициализирован!");
 
@@ -2347,36 +2351,39 @@ namespace DioramaMode
 
         private void Update()
         {
-            // Если окно Free Pose открыто, каждую секунду увеличиваем таймер
-            if (DioramaState.IsFreePoseWindowOpen && !IsEscWarningOpen)
-            {
-                FreePoseTimer += Time.deltaTime;
-            }
-        }
-
-        private void OnGUI()
-        {
             if (DioramaState.IsFreePoseWindowOpen)
             {
-                // Заменили GUILayout.Window на GUI.Window для корректного перетаскивания и фиксированных размеров Rect
-                DioramaState.WindowRect = GUI.Window(999, DioramaState.WindowRect, DrawDioramaWindow, "Diorama Mode");
-
-                if (DioramaState.IsSelectFileWindowOpen)
+                Plugin.FreePoseTimer += Time.deltaTime;
+                if (Plugin.FreePoseTimer > Plugin.TimeBeforeProtection.Value)
                 {
-                    DioramaState.FileWindowRect = GUI.Window(998, DioramaState.FileWindowRect, DrawFileSelectionWindow, "Select Diorama Scene");
+                    Plugin.IsProtectionArmed = true;
                 }
-            }
-
-            if (IsEscWarningOpen)
-            {
-                // Отрисовываем модальное окно по центру экрана
-                escWarningRect = GUI.Window(999, escWarningRect, DrawEscWarningWindow, "WARNING!");
             }
         }
 
-        private void DrawDioramaWindow(int windowID)
+        void OnGUI()
         {
-            // 3. Блокировка кликов сквозь главное окно
+            // 1. Отрисовка монолитного окна Диорамы (Save/Load + Safe Exit кнопка в подвале)
+            if (DioramaState.IsFreePoseWindowOpen)
+            {
+                // Динамически меняем высоту окна: если защита взведена — 205f под кнопку, если нет — 150f
+                float windowHeight = Plugin.IsProtectionArmed ? 190f : 150f;
+                DioramaState.WindowRect = new Rect(DioramaState.WindowRect.x, DioramaState.WindowRect.y, 220f, windowHeight);
+
+                DioramaState.WindowRect = GUI.Window(888, DioramaState.WindowRect, DrawMainDioramaWindow, "Diorama Mode v0.3.1");
+            }
+
+            // 2. Отрисовка окна выбора сохраненных файлов
+            if (DioramaState.IsSelectFileWindowOpen)
+            {
+                DioramaState.FileWindowRect = GUI.Window(889, DioramaState.FileWindowRect, DrawFileSelectionWindow, "Select Diorama File");
+            }
+        }
+
+
+        private void DrawMainDioramaWindow(int windowID)
+        {
+            // 3. Блокировка кликов сквозь главное окно (Оригинальная защита 0.2.0)
             if (DioramaState.WindowRect.Contains(Event.current.mousePosition))
             {
                 GUI.BringWindowToFront(windowID);
@@ -2389,6 +2396,7 @@ namespace DioramaMode
             GUI.DragWindow(new Rect(0, 0, 220, 20));
             GUILayout.Space(10);
 
+            // Оригинальная кнопка сохранения сцены
             if (GUILayout.Button("Save Scene", GUILayout.Height(35)))
             {
                 if (DioramaController.Instance != null)
@@ -2399,20 +2407,7 @@ namespace DioramaMode
 
             GUILayout.Space(8);
 
-            // === НАША НОВАЯ ТЕСТОВАЯ КНОПКА RELAX ===
-            // Показываем её только если в памяти плагина сейчас удерживается какая-то загруженная диорама
-            if (DioramaState.ActiveDioramaPoses.Count > 0)
-            {
-                GUI.backgroundColor = Color.green; // Подсветим кнопку для наглядности
-                if (GUILayout.Button("Relax Animations", GUILayout.Height(30)))
-                {
-                    DioramaLoader.ExecuteRelaxTest();
-                }
-                GUI.backgroundColor = Color.white; // Сбрасываем цвет GUI назад
-                GUILayout.Space(8);
-            }
-            // =======================================
-
+            // Оригинальная кнопка загрузки со сменой текста и обновлением списка файлов
             string loadBtnText = DioramaState.IsSelectFileWindowOpen ? "Hide Load Menu" : "Load Scene";
             if (GUILayout.Button(loadBtnText, GUILayout.Height(35)))
             {
@@ -2422,7 +2417,34 @@ namespace DioramaMode
                     RefreshSaveFilesList();
                 }
             }
+
+            // === ПРЕВРАЩАЕМ В ФИЧУ: Монолитная кнопка безопасного выхода в подвале окна ===
+            // Если сессия длится больше 10 секунд и триггер защиты взведен в Update()
+            if (Plugin.IsProtectionArmed)
+            {
+                GUILayout.Space(12);
+
+                // Подсвечиваем кнопку выхода солидным красным цветом
+                GUI.backgroundColor = Color.red;
+                if (GUILayout.Button("Exit Free Pose Mode", GUILayout.Height(35)))
+                {
+                    GUI.backgroundColor = Color.white; // Сразу сбрасываем цвет обратно
+                    GUI.FocusWindow(-1); // Снимаем фокус окон Unity
+
+                    if (Global.code != null && Global.code.uiFreePose != null)
+                    {
+                        // Полностью обезоруживаем триггер защиты, чтобы наш патч ввода в DioramaUiPatch пропустил программный Close()
+                        Plugin.IsProtectionArmed = false;
+                        Plugin.FreePoseTimer = 0f;
+
+                        Global.code.uiFreePose.Close();
+                        Log.LogInfo("[Diorama Фича] Safe Exit нажат. Монолитная панель успешно закрывает режим.");
+                    }
+                }
+                GUI.backgroundColor = Color.white; // Гарантированный дефолтный сброс цвета
+            }
         }
+
 
         private void DrawFileSelectionWindow(int windowID)
         {
@@ -2521,35 +2543,6 @@ namespace DioramaMode
             GUILayout.EndScrollView();
         }
 
-        private void DrawEscWarningWindow(int windowID)
-        {
-            GUI.Label(new Rect(20, 30, 260, 40), "You may loose your unsaved free pose data!\nExit anyway?");
-
-            // Кнопка YES — игрок действительно хочет выйти
-            if (GUI.Button(new Rect(40, 90, 90, 30), "Yes"))
-            {
-                IsEscWarningOpen = false;
-
-                // Принудительно вызываем оригинальное закрытие интерфейса игры, минуя нашу защиту
-                UIFreePose freePoseUI = UnityEngine.Object.FindObjectOfType<UIFreePose>();
-                if (freePoseUI != null)
-                {
-                    // Чтобы патч не перехватил этот вызов, мы временно сбрасываем таймер в ноль
-                    FreePoseTimer = 0f;
-                    freePoseUI.Close();
-                }
-            }
-
-            // Кнопка NO — мисклик, возвращаемся к редактированию
-            if (GUI.Button(new Rect(170, 90, 90, 30), "No"))
-            {
-                IsEscWarningOpen = false;
-                // Просто закрываем окно предупреждения, игра остается в режиме Free Pose
-            }
-
-            // Позволяет перетаскивать окно мышкой за заголовок
-            GUI.DragWindow(new Rect(0, 0, 10000, 20));
-        }
 
         private void RefreshSaveFilesList()
         {

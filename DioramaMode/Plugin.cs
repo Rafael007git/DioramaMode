@@ -13,7 +13,7 @@ namespace DioramaMode
     {  
         public const string PluginGuid = "com.lorifel007.dioramamode";
         public const string PluginName = "Diorama Mode (Scene Save and Load)";
-        public const string PluginVersion = "0.3.1";
+        public const string PluginVersion = "1.0.0";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log;
@@ -47,15 +47,15 @@ namespace DioramaMode
                 "General",
                 "Spawn before Camera",
                 false,
-                "Если включено, новые компаньонки будут во Free Pose спавниться в точке взгляда свободной камеры, а не рядом с игроком."
+                "Newly spawned companions during Free Pose will appear directly in front your view instead of near the main character"
             );
 
             // Автоматически биндим переменную в конфиг-файл BepInEx
             TimeBeforeProtection = Config.Bind<float>(
                 "Protection",                       // Имя секции в файле конфигурации [Protection]
                 "Time Before Protection",           // Название параметра внутри секции
-                60f,                                // Время по умолчанию (60 секунд / 1 минута)
-                "Время в секундах, после которого включается защита от случайного нажатия Esc в режиме Free Pose" // Комментарий-подсказка
+                180f,                                // Время по умолчанию (60 секунд / 1 минута)
+                "The time in seconds before activating protection against accidental exit from Free Pose Mode" // Комментарий-подсказка
             );
 
             // 2. Установка начальных координат окон (вертикальный стек у правого края)
@@ -65,7 +65,7 @@ namespace DioramaMode
             DioramaState.WindowRect = new Rect(Screen.width - 240, startY, 220, 150);
 
             // Окно выбора файлов (385х420) — открывается строго под главным с небольшим отступом влево (так как оно шире)
-            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 190, 385, 420);
+            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 180, 385, 500);
 
             Log.LogInfo($"{PluginName} успешно инициализирован!");
 
@@ -94,10 +94,10 @@ namespace DioramaMode
             if (DioramaState.IsFreePoseWindowOpen)
             {
                 // Динамически меняем высоту окна: если защита взведена — 205f под кнопку, если нет — 150f
-                float windowHeight = Plugin.IsProtectionArmed ? 190f : 150f;
+                float windowHeight = Plugin.IsProtectionArmed ? 180f : 150f;
                 DioramaState.WindowRect = new Rect(DioramaState.WindowRect.x, DioramaState.WindowRect.y, 220f, windowHeight);
 
-                DioramaState.WindowRect = GUI.Window(888, DioramaState.WindowRect, DrawMainDioramaWindow, "Diorama Mode v0.3.1");
+                DioramaState.WindowRect = GUI.Window(888, DioramaState.WindowRect, DrawMainDioramaWindow, "Diorama Mode v1.0.0");
             }
 
             // 2. Отрисовка окна выбора сохраненных файлов
