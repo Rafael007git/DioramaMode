@@ -65,7 +65,7 @@ namespace DioramaMode
             DioramaState.WindowRect = new Rect(Screen.width - 240, startY, 220, 150);
 
             // Окно выбора файлов (385х420) — открывается строго под главным с небольшим отступом влево (так как оно шире)
-            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 180, 385, 500);
+            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 180, 385, 525);
 
             Log.LogInfo($"{PluginName} успешно инициализирован!");
 
@@ -204,7 +204,7 @@ namespace DioramaMode
 
             GUILayout.Space(5);
 
-            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(365), GUILayout.Height(430)); // Немного уменьшили высоту скролла (с 320 до 290), чтобы чекбокс влез в Rect окна
+            DioramaState.ScrollPosition = GUILayout.BeginScrollView(DioramaState.ScrollPosition, GUILayout.Width(365), GUILayout.Height(440)); // Немного уменьшили высоту скролла (с 320 до 290), чтобы чекбокс влез в Rect окна
 
             if (DioramaState.AvailableFiles.Count == 0)
             {
@@ -221,11 +221,11 @@ namespace DioramaMode
 
                     if (DioramaState.LoadedPreviews.TryGetValue(fileName, out Texture2D previewTex) && previewTex != null)
                     {
-                        GUILayout.Label(previewTex, GUILayout.Width(90), GUILayout.Height(90));
+                        GUILayout.Label(previewTex, GUILayout.Width(100), GUILayout.Height(100));
                     }
                     else
                     {
-                        GUILayout.Box("No Pic", GUILayout.Width(90), GUILayout.Height(40));
+                        GUILayout.Box("No Pic", GUILayout.Width(100), GUILayout.Height(40));
                     }
 
                     GUILayout.Space(10);
