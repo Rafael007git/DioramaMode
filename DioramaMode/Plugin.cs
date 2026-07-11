@@ -65,7 +65,7 @@ namespace DioramaMode
             DioramaState.WindowRect = new Rect(Screen.width - 240, startY, 220, 150);
 
             // Окно выбора файлов (385х420) — открывается строго под главным с небольшим отступом влево (так как оно шире)
-            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 180, 385, 525);
+            DioramaState.FileWindowRect = new Rect(Screen.width - 405, startY + 180, 385, 550);
 
             Log.LogInfo($"{PluginName} успешно инициализирован!");
 
